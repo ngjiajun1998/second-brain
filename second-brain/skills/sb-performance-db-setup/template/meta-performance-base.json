@@ -1,0 +1,4756 @@
+{
+  "version": "1.0.2",
+  "base": {
+    "suggested_name": "Meta Ads Performance",
+    "time_zone": "supplied by owner"
+  },
+  "provenance": {
+    "recovered": "The analysis contract specifies the five core tables and named fields, the row-key/date expression, two-stage action extraction, text-key joins, the daily gate, parent linking, the local 07:00 schedule and the A3/A5 demonstration.",
+    "reconstructed": "The remaining three table names, roster, field order and options, descriptions, other formula expressions, views, dashboard layout and demo rows are inferred. The rollups use formulas. The capacity index divides arrivals by closed leads in the last seven complete days. The ratio stays blank with zero closes. Use the two raw counts to tell whether to pause scaling.",
+    "workflow": "The workflow follows the documented day gate, daily-row writes, missing-parent loop, name and status refresh, and final stamp. Node IDs, request bodies, Meta mappings and pre-write HTTP and paging checks are reconstructed. Verify both requests and server-side bindings in the owner\u0027s Base during wiring."
+  },
+  "tables": [
+    {
+      "name": "Account",
+      "provenance": "recovered name",
+      "purpose": "One account settings row and account-wide rollups",
+      "fields": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "account",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "meta-ad-account-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "account-currency",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "account-time-zone",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "template-version",
+            "type": "text",
+            "description": "Source version of the build. Inspect the schema before drawing conclusions about its shape."
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "sync-last-run",
+            "type": "datetime",
+            "style": {
+              "format": "yyyy-MM-dd HH:mm"
+            }
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "spend-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[spend].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "impressions-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[impressions].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "clicks-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[inline-link-clicks].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reach-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[reach].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "conversations-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[actions-raw].LISTCOMBINE().MAP(IF(ISBLANK(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")),0,IFERROR(VALUE(REGEREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")EREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")TRACT(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\"), \"value[^0-9]*([0-9]+)\")),0))).SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "lead-count-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0))).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[is-qualified]=TRUE())).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-won-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[is-qualified]=TRUE(),CurrentValue.[status]=\"Won\")).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "won-revenue-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[status]=\"Won\")).[revenue].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ctr-28d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-28d]>0,NOT(ISBLANK([clicks-28d]))),[clicks-28d]/[impressions-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cpm-28d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-28d]>0,NOT(ISBLANK([spend-28d]))),1000*[spend-28d]/[impressions-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "frequency-28d",
+            "type": "formula",
+            "expression": "IF(AND([reach-28d]>0,NOT(ISBLANK([impressions-28d]))),[impressions-28d]/[reach-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "click-to-conversation-28d",
+            "type": "formula",
+            "expression": "IF(AND([clicks-28d]>0,NOT(ISBLANK([conversations-28d]))),[conversations-28d]/[clicks-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-rate-28d",
+            "type": "formula",
+            "expression": "IF(AND([conversations-28d]>0,NOT(ISBLANK([qualified-28d]))),[qualified-28d]/[conversations-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cost-per-conversation-28d",
+            "type": "formula",
+            "expression": "IF(AND([conversations-28d]>0,NOT(ISBLANK([spend-28d]))),[spend-28d]/[conversations-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cost-per-qualified-28d",
+            "type": "formula",
+            "expression": "IF(AND([qualified-28d]>0,NOT(ISBLANK([spend-28d]))),[spend-28d]/[qualified-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-to-won-rate-28d",
+            "type": "formula",
+            "expression": "IF(AND([qualified-28d]>0,NOT(ISBLANK([qualified-won-28d]))),[qualified-won-28d]/[qualified-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "roas-28d",
+            "type": "formula",
+            "expression": "IF(AND([spend-28d]>0,NOT(ISBLANK([won-revenue-28d]))),[won-revenue-28d]/[spend-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "spend-prior-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY()-DURATION(28,0,0,0),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(56,0,0,0))).[spend].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "won-revenue-prior-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY()-DURATION(28,0,0,0),CurrentValue.[date]>=TODAY()-DURATION(56,0,0,0),CurrentValue.[status]=\"Won\")).[revenue].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "roas-prior-28d",
+            "type": "formula",
+            "expression": "IF(AND([spend-prior-28d]>0,NOT(ISBLANK([won-revenue-prior-28d]))),[won-revenue-prior-28d]/[spend-prior-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ctr",
+            "type": "formula",
+            "expression": "[ctr-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cpm",
+            "type": "formula",
+            "expression": "[cpm-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "frequency",
+            "type": "formula",
+            "expression": "[frequency-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "click-to-conversation",
+            "type": "formula",
+            "expression": "[click-to-conversation-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified",
+            "type": "formula",
+            "expression": "[qualified-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-rate",
+            "type": "formula",
+            "expression": "[qualified-rate-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-to-won-rate",
+            "type": "formula",
+            "expression": "[qualified-to-won-rate-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "open-leads",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[status]=\"Open\")).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "replies",
+            "type": "formula",
+            "expression": "IF(AND([Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[actions-raw])))).[row-key].LISTCOMBINE().COUNTA()>0,[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[replies])),NOT(ISBLANK(CurrentValue.[actions-raw])))).[row-key].LISTCOMBINE().COUNTA()=[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[actions-raw])))).[row-key].LISTCOMBINE().COUNTA()),[Ad Daily].FILTER(AND(NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[replies])),NOT(ISBLANK(CurrentValue.[actions-raw])))).[replies].LISTCOMBINE().SUM(),\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reply-miss-rate",
+            "type": "formula",
+            "expression": "IF(OR(ISBLANK([replies]),[conversations-28d]<=0),\"\",MAX(0,1-[replies]/[conversations-28d]))"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "average-order-value",
+            "type": "formula",
+            "expression": "FIRST([Targets].[average-order-value])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "gross-margin-per-order",
+            "type": "formula",
+            "expression": "FIRST([Targets].[gross-margin-per-order])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "t-cost-per-qualified",
+            "type": "formula",
+            "expression": "FIRST([Targets].[t-cost-per-qualified])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "breakeven-roas",
+            "type": "formula",
+            "expression": "IF(AND([gross-margin-per-order]>0,NOT(ISBLANK([average-order-value]))),[average-order-value]/[gross-margin-per-order],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "roas-vs-breakeven",
+            "type": "formula",
+            "expression": "IF(AND([breakeven-roas]>0,NOT(ISBLANK([roas-28d]))),[roas-28d]/[breakeven-roas],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "roas-vs-breakeven-prior-28d",
+            "type": "formula",
+            "expression": "IF(AND([breakeven-roas]>0,NOT(ISBLANK([roas-prior-28d]))),[roas-prior-28d]/[breakeven-roas],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "weekly-lead-capacity",
+            "type": "formula",
+            "expression": "[Handlers].FILTER(AND(CurrentValue.[active]=TRUE())).[weekly-lead-capacity].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "lead-count-7d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(7,0,0,0))).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "closed-leads-7d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(NOT(ISBLANK(CurrentValue.[closed-at])),CurrentValue.[closed-at]<TODAY(),CurrentValue.[closed-at]>=TODAY()-DURATION(7,0,0,0),OR(CurrentValue.[status]=\"Won\",CurrentValue.[status]=\"Lost\"))).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "capacity-index",
+            "type": "formula",
+            "expression": "IF(AND([closed-leads-7d]>0,NOT(ISBLANK([lead-count-7d]))),[lead-count-7d]/[closed-leads-7d],\"\")"
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Overview",
+            "type": "grid"
+          },
+          "reuse_default": true,
+          "visible_fields": [
+            "account",
+            "account-currency",
+            "sync-last-run",
+            "spend-28d",
+            "qualified",
+            "capacity-index",
+            "lead-count-7d",
+            "closed-leads-7d",
+            "open-leads",
+            "reply-miss-rate",
+            "breakeven-roas",
+            "roas-28d",
+            "roas-vs-breakeven"
+          ]
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ROAS comparison",
+            "type": "grid"
+          },
+          "reuse_default": false,
+          "visible_fields": [
+            "account",
+            "spend-28d",
+            "spend-prior-28d",
+            "roas-28d",
+            "roas-prior-28d",
+            "roas-vs-breakeven",
+            "roas-vs-breakeven-prior-28d"
+          ]
+        }
+      ],
+      "demo_rows": [
+        {
+          "account": "Meta account",
+          "account-currency": "MYR",
+          "template-version": "1.0.2",
+          "sync-last-run": {
+            "at_local": "07:00",
+            "days_ago": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Targets",
+      "provenance": "recovered name",
+      "purpose": "One row of business economics and decision thresholds",
+      "fields": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "target-set",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "currency",
+            "type": "text",
+            "description": "ISO currency of your Targets amounts. Use the Meta ad account currency."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "average-order-value",
+            "type": "number",
+            "description": "Revenue per order in the Targets currency."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "gross-margin-per-order",
+            "type": "number",
+            "description": "Money kept per order after cost of goods."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "t-cost-per-conversation",
+            "type": "number",
+            "description": "Maximum acceptable cost per conversation."
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "t-cost-per-qualified",
+            "type": "number",
+            "description": "Maximum acceptable cost per qualified lead."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-spend",
+            "type": "number",
+            "description": "Spend needed before increasing volume."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-qualified",
+            "type": "number",
+            "description": "Qualified leads needed before increasing volume."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-click-to-conversation",
+            "type": "number",
+            "description": "Minimum fraction of clicks that should start a conversation."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-ctr",
+            "type": "number",
+            "description": "CTR below which to consider refreshing creative."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "breakeven-roas",
+            "type": "formula",
+            "expression": "IF([gross-margin-per-order]>0,[average-order-value]/[gross-margin-per-order],\"\")"
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Economics",
+            "type": "grid"
+          },
+          "reuse_default": true
+        }
+      ],
+      "demo_rows": [
+        {
+          "target-set": "Business targets",
+          "currency": "MYR",
+          "average-order-value": 500,
+          "gross-margin-per-order": 250,
+          "t-cost-per-conversation": 25,
+          "t-cost-per-qualified": 250,
+          "minimum-spend": 500,
+          "minimum-qualified": 2,
+          "minimum-click-to-conversation": 0.1,
+          "minimum-ctr": 0.02
+        }
+      ]
+    },
+    {
+      "name": "Ads",
+      "provenance": "recovered name",
+      "purpose": "One row per Meta ad with rolling measurements and verdict",
+      "fields": [
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "ad-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "ad-name",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "effective-status",
+            "type": "select",
+            "multiple": false,
+            "options": [
+              {
+                "name": "ACTIVE"
+              },
+              {
+                "name": "PAUSED"
+              },
+              {
+                "name": "DELETED"
+              },
+              {
+                "name": "ARCHIVED"
+              },
+              {
+                "name": "PENDING_REVIEW"
+              },
+              {
+                "name": "DISAPPROVED"
+              },
+              {
+                "name": "PREAPPROVED"
+              },
+              {
+                "name": "PENDING_BILLING_INFO"
+              },
+              {
+                "name": "CAMPAIGN_PAUSED"
+              },
+              {
+                "name": "ADSET_PAUSED"
+              },
+              {
+                "name": "IN_PROCESS"
+              },
+              {
+                "name": "WITH_ISSUES"
+              }
+            ]
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "last-synced",
+            "type": "datetime",
+            "style": {
+              "format": "yyyy-MM-dd HH:mm"
+            }
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "campaign",
+            "type": "link",
+            "link_table": "Campaigns",
+            "bidirectional": false
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ad-set",
+            "type": "link",
+            "link_table": "Ad Sets",
+            "bidirectional": false
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "spend-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(7,0,0,0))).[spend].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "impressions-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(7,0,0,0))).[impressions].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "clicks-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(7,0,0,0))).[inline-link-clicks].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reach-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(7,0,0,0))).[reach].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "conversations-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(7,0,0,0))).[actions-raw].LISTCOMBINE().MAP(IF(ISBLANK(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")),0,IFERROR(VALUE(REGEREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")EREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")TRACT(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\"), \"value[^0-9]*([0-9]+)\")),0))).SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ctr-7d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-7d]>0,NOT(ISBLANK([clicks-7d]))),[clicks-7d]/[impressions-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cpm-7d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-7d]>0,NOT(ISBLANK([spend-7d]))),1000*[spend-7d]/[impressions-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "frequency-7d",
+            "type": "formula",
+            "expression": "IF(AND([reach-7d]>0,NOT(ISBLANK([impressions-7d]))),[impressions-7d]/[reach-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "click-to-conversation-7d",
+            "type": "formula",
+            "expression": "IF(AND([clicks-7d]>0,NOT(ISBLANK([conversations-7d]))),[conversations-7d]/[clicks-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "spend-prior-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY()-DURATION(7,0,0,0),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(14,0,0,0))).[spend].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "impressions-prior-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY()-DURATION(7,0,0,0),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(14,0,0,0))).[impressions].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "clicks-prior-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY()-DURATION(7,0,0,0),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(14,0,0,0))).[inline-link-clicks].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reach-prior-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY()-DURATION(7,0,0,0),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(14,0,0,0))).[reach].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "conversations-prior-7d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY()-DURATION(7,0,0,0),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(14,0,0,0))).[actions-raw].LISTCOMBINE().MAP(IF(ISBLANK(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")),0,IFERROR(VALUE(REGEREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")EREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")TRACT(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\"), \"value[^0-9]*([0-9]+)\")),0))).SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ctr-prior-7d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-prior-7d]>0,NOT(ISBLANK([clicks-prior-7d]))),[clicks-prior-7d]/[impressions-prior-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cpm-prior-7d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-prior-7d]>0,NOT(ISBLANK([spend-prior-7d]))),1000*[spend-prior-7d]/[impressions-prior-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "frequency-prior-7d",
+            "type": "formula",
+            "expression": "IF(AND([reach-prior-7d]>0,NOT(ISBLANK([impressions-prior-7d]))),[impressions-prior-7d]/[reach-prior-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "click-to-conversation-prior-7d",
+            "type": "formula",
+            "expression": "IF(AND([clicks-prior-7d]>0,NOT(ISBLANK([conversations-prior-7d]))),[conversations-prior-7d]/[clicks-prior-7d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "spend-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[spend].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "impressions-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[impressions].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "clicks-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[inline-link-clicks].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reach-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[reach].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "conversations-28d",
+            "type": "formula",
+            "expression": "[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0))).[actions-raw].LISTCOMBINE().MAP(IF(ISBLANK(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")),0,IFERROR(VALUE(REGEREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")EREGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")TRACT(REGECurrentValueECurrentValueTRACT(CurrentValue, \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\"), \"value[^0-9]*([0-9]+)\")),0))).SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[is-qualified]=TRUE())).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-won-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[is-qualified]=TRUE(),CurrentValue.[status]=\"Won\")).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "won-revenue-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[status]=\"Won\")).[revenue].LISTCOMBINE().SUM()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ctr-28d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-28d]>0,NOT(ISBLANK([clicks-28d]))),[clicks-28d]/[impressions-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cpm-28d",
+            "type": "formula",
+            "expression": "IF(AND([impressions-28d]>0,NOT(ISBLANK([spend-28d]))),1000*[spend-28d]/[impressions-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "frequency-28d",
+            "type": "formula",
+            "expression": "IF(AND([reach-28d]>0,NOT(ISBLANK([impressions-28d]))),[impressions-28d]/[reach-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "click-to-conversation-28d",
+            "type": "formula",
+            "expression": "IF(AND([clicks-28d]>0,NOT(ISBLANK([conversations-28d]))),[conversations-28d]/[clicks-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-rate-28d",
+            "type": "formula",
+            "expression": "IF(AND([conversations-28d]>0,NOT(ISBLANK([qualified-28d]))),[qualified-28d]/[conversations-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cost-per-conversation-28d",
+            "type": "formula",
+            "expression": "IF(AND([conversations-28d]>0,NOT(ISBLANK([spend-28d]))),[spend-28d]/[conversations-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cost-per-qualified-28d",
+            "type": "formula",
+            "expression": "IF(AND([qualified-28d]>0,NOT(ISBLANK([spend-28d]))),[spend-28d]/[qualified-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-to-won-rate-28d",
+            "type": "formula",
+            "expression": "IF(AND([qualified-28d]>0,NOT(ISBLANK([qualified-won-28d]))),[qualified-won-28d]/[qualified-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "roas-28d",
+            "type": "formula",
+            "expression": "IF(AND([spend-28d]>0,NOT(ISBLANK([won-revenue-28d]))),[won-revenue-28d]/[spend-28d],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ctr",
+            "type": "formula",
+            "expression": "[ctr-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cpm",
+            "type": "formula",
+            "expression": "[cpm-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "frequency",
+            "type": "formula",
+            "expression": "[frequency-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "click-to-conversation",
+            "type": "formula",
+            "expression": "[click-to-conversation-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified",
+            "type": "formula",
+            "expression": "[qualified-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-rate",
+            "type": "formula",
+            "expression": "[qualified-rate-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-to-won-rate",
+            "type": "formula",
+            "expression": "[qualified-to-won-rate-28d]"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "open-leads",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[ad-id]=[ad-id],CurrentValue.[status]=\"Open\")).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "replies",
+            "type": "formula",
+            "expression": "IF(AND([Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[actions-raw])))).[row-key].LISTCOMBINE().COUNTA()>0,[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[replies])),NOT(ISBLANK(CurrentValue.[actions-raw])))).[row-key].LISTCOMBINE().COUNTA()=[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[actions-raw])))).[row-key].LISTCOMBINE().COUNTA()),[Ad Daily].FILTER(AND(CurrentValue.[ad-id]=[ad-id],NOT(ISBLANK(TODATE(RIGHT(CurrentValue.[row-key],10)))),TODATE(RIGHT(CurrentValue.[row-key],10))<TODAY(),TODATE(RIGHT(CurrentValue.[row-key],10))>=TODAY()-DURATION(28,0,0,0),NOT(ISBLANK(CurrentValue.[replies])),NOT(ISBLANK(CurrentValue.[actions-raw])))).[replies].LISTCOMBINE().SUM(),\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reply-miss-rate",
+            "type": "formula",
+            "expression": "IF(OR(ISBLANK([replies]),[conversations-28d]<=0),\"\",MAX(0,1-[replies]/[conversations-28d]))"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "average-order-value",
+            "type": "formula",
+            "expression": "FIRST([Targets].[average-order-value])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "gross-margin-per-order",
+            "type": "formula",
+            "expression": "FIRST([Targets].[gross-margin-per-order])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "t-cost-per-qualified",
+            "type": "formula",
+            "expression": "FIRST([Targets].[t-cost-per-qualified])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "t-cost-per-conversation",
+            "type": "formula",
+            "expression": "FIRST([Targets].[t-cost-per-conversation])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-spend",
+            "type": "formula",
+            "expression": "FIRST([Targets].[minimum-spend])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-qualified",
+            "type": "formula",
+            "expression": "FIRST([Targets].[minimum-qualified])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-click-to-conversation",
+            "type": "formula",
+            "expression": "FIRST([Targets].[minimum-click-to-conversation])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "minimum-ctr",
+            "type": "formula",
+            "expression": "FIRST([Targets].[minimum-ctr])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "breakeven-roas",
+            "type": "formula",
+            "expression": "IF(AND([gross-margin-per-order]>0,NOT(ISBLANK([average-order-value]))),[average-order-value]/[gross-margin-per-order],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "roas-vs-breakeven",
+            "type": "formula",
+            "expression": "IF(AND([breakeven-roas]>0,NOT(ISBLANK([roas-28d]))),[roas-28d]/[breakeven-roas],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "verdict",
+            "type": "formula",
+            "expression": "IF(OR([minimum-spend]<=0,[t-cost-per-qualified]<=0,[minimum-qualified]<=0),\"INSUFFICIENT DATA\",IFS(AND([spend-28d]>=[t-cost-per-qualified],[qualified]=0),\"KILL\",AND([qualified]>0,[cost-per-qualified-28d]>2*[t-cost-per-qualified]),\"KILL\",OR([spend-28d]<[minimum-spend],[qualified]<[minimum-qualified]),\"INSUFFICIENT DATA\",AND([clicks-28d]>0,[click-to-conversation]<[minimum-click-to-conversation]),\"FIX HANDOFF\",AND([impressions-28d]>0,[ctr]<[minimum-ctr]),\"REFRESH\",AND([cost-per-qualified-28d]<=[t-cost-per-qualified],[roas-vs-breakeven]>=1),\"SCALE\",TRUE(),\"HOLD\"))"
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Ad verdicts",
+            "type": "grid"
+          },
+          "reuse_default": true,
+          "visible_fields": [
+            "ad-id",
+            "ad-name",
+            "effective-status",
+            "last-synced",
+            "verdict",
+            "spend-28d",
+            "cost-per-conversation-28d",
+            "cost-per-qualified-28d",
+            "qualified-rate",
+            "roas-vs-breakeven"
+          ],
+          "sort_config": [
+            {
+              "field": "spend-28d",
+              "desc": true
+            }
+          ]
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Weekly comparison",
+            "type": "grid"
+          },
+          "reuse_default": false,
+          "visible_fields": [
+            "ad-id",
+            "ad-name",
+            "ctr-7d",
+            "ctr-prior-7d",
+            "cpm-7d",
+            "cpm-prior-7d",
+            "frequency-7d",
+            "frequency-prior-7d",
+            "click-to-conversation-7d",
+            "click-to-conversation-prior-7d"
+          ]
+        }
+      ],
+      "demo_rows": [
+        {
+          "ad-id": "A1",
+          "ad-name": "Demo ad A1",
+          "effective-status": [
+            "ACTIVE"
+          ],
+          "last-synced": {
+            "at_local": "07:00",
+            "days_ago": 0
+          },
+          "campaign": {
+            "link_keys": [
+              "C1"
+            ]
+          },
+          "ad-set": {
+            "link_keys": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "ad-id": "A2",
+          "ad-name": "Demo ad A2",
+          "effective-status": [
+            "ACTIVE"
+          ],
+          "last-synced": {
+            "at_local": "07:00",
+            "days_ago": 0
+          },
+          "campaign": {
+            "link_keys": [
+              "C1"
+            ]
+          },
+          "ad-set": {
+            "link_keys": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "ad-id": "A3",
+          "ad-name": "Demo ad A3",
+          "effective-status": [
+            "ACTIVE"
+          ],
+          "last-synced": {
+            "at_local": "07:00",
+            "days_ago": 0
+          },
+          "campaign": {
+            "link_keys": [
+              "C1"
+            ]
+          },
+          "ad-set": {
+            "link_keys": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "ad-id": "A4",
+          "ad-name": "Demo ad A4",
+          "effective-status": [
+            "ACTIVE"
+          ],
+          "last-synced": {
+            "at_local": "07:00",
+            "days_ago": 0
+          },
+          "campaign": {
+            "link_keys": [
+              "C1"
+            ]
+          },
+          "ad-set": {
+            "link_keys": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "ad-id": "A5",
+          "ad-name": "Demo ad A5",
+          "effective-status": [
+            "ACTIVE"
+          ],
+          "last-synced": {
+            "at_local": "07:00",
+            "days_ago": 0
+          },
+          "campaign": {
+            "link_keys": [
+              "C1"
+            ]
+          },
+          "ad-set": {
+            "link_keys": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "ad-id": "A6",
+          "ad-name": "Demo ad A6",
+          "effective-status": [
+            "ACTIVE"
+          ],
+          "last-synced": {
+            "at_local": "07:00",
+            "days_ago": 0
+          },
+          "campaign": {
+            "link_keys": [
+              "C1"
+            ]
+          },
+          "ad-set": {
+            "link_keys": [
+              "S1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ad Daily",
+      "provenance": "recovered name",
+      "purpose": "One raw Insights row per ad and calendar day",
+      "fields": [
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "row-key",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "ad-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "spend",
+            "type": "number",
+            "description": "Raw daily spend in the Meta account currency."
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "impressions",
+            "type": "number",
+            "description": "Raw daily impressions."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "inline-link-clicks",
+            "type": "number",
+            "description": "Raw Meta inline_link_clicks."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reach",
+            "type": "number",
+            "description": "Raw daily reach. Multi-day frequency divides by summed daily reach and is a proxy for frequency."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "actions-raw",
+            "type": "text",
+            "description": "Raw Meta actions array serialized as text."
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "replies",
+            "type": "number",
+            "description": "Optional number of replies. Blank means unmeasured."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ad",
+            "type": "link",
+            "link_table": "Ads",
+            "bidirectional": false
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "date",
+            "type": "formula",
+            "expression": "TODATE(RIGHT([row-key],10))"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "conversation-action",
+            "type": "formula",
+            "expression": "REGE[actions-raw]E[actions-raw]TRACT([actions-raw], \"\\{[^{}]*messaging_conversation_started_7d[^{}]*\\}\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "conversations",
+            "type": "formula",
+            "expression": "IF(ISBLANK([conversation-action]),0,IFERROR(VALUE(REGE[conversation-action]E[conversation-action]TRACT([conversation-action], \"value[^0-9]*([0-9]+)\")),0))"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ctr",
+            "type": "formula",
+            "expression": "IF(AND([impressions]>0,NOT(ISBLANK([inline-link-clicks]))),[inline-link-clicks]/[impressions],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cpm",
+            "type": "formula",
+            "expression": "IF(AND([impressions]>0,NOT(ISBLANK([spend]))),1000*[spend]/[impressions],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "frequency",
+            "type": "formula",
+            "expression": "IF(AND([reach]>0,NOT(ISBLANK([impressions]))),[impressions]/[reach],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "click-to-conversation",
+            "type": "formula",
+            "expression": "IF(AND([inline-link-clicks]>0,NOT(ISBLANK([conversations]))),[conversations]/[inline-link-clicks],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "cost-per-conversation",
+            "type": "formula",
+            "expression": "IF(AND([conversations]>0,NOT(ISBLANK([spend]))),[spend]/[conversations],\"\")"
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Daily records",
+            "type": "grid"
+          },
+          "reuse_default": true,
+          "sort_config": [
+            {
+              "field": "date",
+              "desc": true
+            }
+          ]
+        }
+      ],
+      "demo_rows": [
+        {
+          "row-key": {
+            "concat": [
+              "A1",
+              "__",
+              {
+                "local_date_days_ago": 1
+              }
+            ]
+          },
+          "ad-id": "A1",
+          "spend": 800,
+          "impressions": 1000,
+          "reach": 666,
+          "inline-link-clicks": 120,
+          "actions-raw": "[{\"action_type\":\"onsite_conversion.messaging_conversation_started_7d\",\"value\":\"20\"}]",
+          "replies": 18,
+          "ad": {
+            "link_keys": [
+              "A1"
+            ]
+          }
+        },
+        {
+          "row-key": {
+            "concat": [
+              "A2",
+              "__",
+              {
+                "local_date_days_ago": 1
+              }
+            ]
+          },
+          "ad-id": "A2",
+          "spend": 750,
+          "impressions": 6000,
+          "reach": 4000,
+          "inline-link-clicks": 100,
+          "actions-raw": "[{\"action_type\":\"onsite_conversion.messaging_conversation_started_7d\",\"value\":\"40\"}]",
+          "replies": 38,
+          "ad": {
+            "link_keys": [
+              "A2"
+            ]
+          }
+        },
+        {
+          "row-key": {
+            "concat": [
+              "A3",
+              "__",
+              {
+                "local_date_days_ago": 1
+              }
+            ]
+          },
+          "ad-id": "A3",
+          "spend": 1750,
+          "impressions": 2500,
+          "reach": 1666,
+          "inline-link-clicks": 450,
+          "actions-raw": "[{\"action_type\":\"onsite_conversion.messaging_conversation_started_7d\",\"value\":\"150\"}]",
+          "replies": 148,
+          "ad": {
+            "link_keys": [
+              "A3"
+            ]
+          }
+        },
+        {
+          "row-key": {
+            "concat": [
+              "A4",
+              "__",
+              {
+                "local_date_days_ago": 1
+              }
+            ]
+          },
+          "ad-id": "A4",
+          "spend": 1000,
+          "impressions": 2800,
+          "reach": 1866,
+          "inline-link-clicks": 500,
+          "actions-raw": "[{\"action_type\":\"onsite_conversion.messaging_conversation_started_7d\",\"value\":\"25\"}]",
+          "replies": 23,
+          "ad": {
+            "link_keys": [
+              "A4"
+            ]
+          }
+        },
+        {
+          "row-key": {
+            "concat": [
+              "A5",
+              "__",
+              {
+                "local_date_days_ago": 1
+              }
+            ]
+          },
+          "ad-id": "A5",
+          "spend": 2200,
+          "impressions": 1700,
+          "reach": 1133,
+          "inline-link-clicks": 150,
+          "actions-raw": "[{\"action_type\":\"onsite_conversion.messaging_conversation_started_7d\",\"value\":\"50\"}]",
+          "replies": 48,
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          }
+        },
+        {
+          "row-key": {
+            "concat": [
+              "A6",
+              "__",
+              {
+                "local_date_days_ago": 1
+              }
+            ]
+          },
+          "ad-id": "A6",
+          "spend": 200,
+          "impressions": 800,
+          "reach": 533,
+          "inline-link-clicks": 60,
+          "actions-raw": "[{\"action_type\":\"onsite_conversion.messaging_conversation_started_7d\",\"value\":\"12\"}]",
+          "replies": 10,
+          "ad": {
+            "link_keys": [
+              "A6"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leads",
+      "provenance": "recovered name",
+      "purpose": "Human-entered attributed leads and sales outcomes",
+      "fields": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "lead-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ad-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "handler-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "date",
+            "type": "datetime",
+            "style": {
+              "format": "yyyy-MM-dd"
+            }
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "closed-at",
+            "type": "datetime",
+            "style": {
+              "format": "yyyy-MM-dd HH:mm"
+            }
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "is-qualified",
+            "type": "checkbox"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "status",
+            "type": "select",
+            "multiple": false,
+            "options": [
+              {
+                "name": "Open"
+              },
+              {
+                "name": "Won"
+              },
+              {
+                "name": "Lost"
+              }
+            ]
+          }
+        },
+        {
+          "provenance": "recovered contract",
+          "cli": {
+            "name": "lost-reason",
+            "type": "select",
+            "multiple": false,
+            "options": [
+              {
+                "name": "Price"
+              },
+              {
+                "name": "No response"
+              },
+              {
+                "name": "Poor fit"
+              },
+              {
+                "name": "Timing"
+              },
+              {
+                "name": "Other"
+              }
+            ]
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reply-status",
+            "type": "select",
+            "multiple": false,
+            "options": [
+              {
+                "name": "Replied"
+              },
+              {
+                "name": "Missed"
+              },
+              {
+                "name": "Unknown"
+              }
+            ]
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "revenue",
+            "type": "number",
+            "description": "Actual revenue for a won lead in the Targets currency."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "notes",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ad",
+            "type": "link",
+            "link_table": "Ads",
+            "bidirectional": false
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "handler",
+            "type": "link",
+            "link_table": "Handlers",
+            "bidirectional": false
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "row-key",
+            "type": "formula",
+            "expression": "IF(OR(ISBLANK([ad-id]),ISBLANK([date])),\"\",[ad-id]&\"__\"&TEXT([date],\"YYYY-MM-DD\"))"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "is-open",
+            "type": "formula",
+            "expression": "[status]=\"Open\""
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "is-won",
+            "type": "formula",
+            "expression": "[status]=\"Won\""
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Lead intake",
+            "type": "grid"
+          },
+          "reuse_default": true,
+          "visible_fields": [
+            "lead-id",
+            "date",
+            "ad-id",
+            "ad",
+            "handler-id",
+            "handler",
+            "is-qualified",
+            "status",
+            "lost-reason",
+            "reply-status",
+            "revenue",
+            "closed-at",
+            "notes"
+          ],
+          "sort_config": [
+            {
+              "field": "date",
+              "desc": true
+            }
+          ]
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Outcomes",
+            "type": "grid"
+          },
+          "reuse_default": false,
+          "visible_fields": [
+            "lead-id",
+            "date",
+            "ad-id",
+            "handler-id",
+            "is-qualified",
+            "status",
+            "lost-reason",
+            "reply-status",
+            "revenue"
+          ]
+        }
+      ],
+      "demo_rows": [
+        {
+          "lead-id": "A1-L01",
+          "ad-id": "A1",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A1"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A1-L02",
+          "ad-id": "A1",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A1"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Price"
+          ]
+        },
+        {
+          "lead-id": "A1-L03",
+          "ad-id": "A1",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A1"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A1-L04",
+          "ad-id": "A1",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A1"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Price"
+          ]
+        },
+        {
+          "lead-id": "A1-L05",
+          "ad-id": "A1",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": false,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Missed"
+          ],
+          "ad": {
+            "link_keys": [
+              "A1"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A2-L01",
+          "ad-id": "A2",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A2"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A2-L02",
+          "ad-id": "A2",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A2"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Price"
+          ]
+        },
+        {
+          "lead-id": "A2-L03",
+          "ad-id": "A2",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A2"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A2-L04",
+          "ad-id": "A2",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": false,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Missed"
+          ],
+          "ad": {
+            "link_keys": [
+              "A2"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Poor fit"
+          ]
+        },
+        {
+          "lead-id": "A3-L01",
+          "ad-id": "A3",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A3"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A3-L02",
+          "ad-id": "A3",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A3"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Price"
+          ]
+        },
+        {
+          "lead-id": "A3-L03",
+          "ad-id": "A3",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A3"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A3-L04",
+          "ad-id": "A3",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": false,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Missed"
+          ],
+          "ad": {
+            "link_keys": [
+              "A3"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Poor fit"
+          ]
+        },
+        {
+          "lead-id": "A4-L01",
+          "ad-id": "A4",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A4"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A4-L02",
+          "ad-id": "A4",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A4"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Price"
+          ]
+        },
+        {
+          "lead-id": "A4-L03",
+          "ad-id": "A4",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A4"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A4-L04",
+          "ad-id": "A4",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A4"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Price"
+          ]
+        },
+        {
+          "lead-id": "A4-L05",
+          "ad-id": "A4",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": false,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Missed"
+          ],
+          "ad": {
+            "link_keys": [
+              "A4"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A5-L01",
+          "ad-id": "A5",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L02",
+          "ad-id": "A5",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L03",
+          "ad-id": "A5",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L04",
+          "ad-id": "A5",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L05",
+          "ad-id": "A5",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L06",
+          "ad-id": "A5",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L07",
+          "ad-id": "A5",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L08",
+          "ad-id": "A5",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L09",
+          "ad-id": "A5",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L10",
+          "ad-id": "A5",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Won"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "revenue": 500,
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          }
+        },
+        {
+          "lead-id": "A5-L11",
+          "ad-id": "A5",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A5-L12",
+          "ad-id": "A5",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": false,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Missed"
+          ],
+          "ad": {
+            "link_keys": [
+              "A5"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Poor fit"
+          ]
+        },
+        {
+          "lead-id": "A6-L01",
+          "ad-id": "A6",
+          "handler-id": "H1",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": true,
+          "status": [
+            "Open"
+          ],
+          "reply-status": [
+            "Replied"
+          ],
+          "ad": {
+            "link_keys": [
+              "A6"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H1"
+            ]
+          }
+        },
+        {
+          "lead-id": "A6-L02",
+          "ad-id": "A6",
+          "handler-id": "H2",
+          "date": {
+            "at_local": "00:00",
+            "days_ago": 1
+          },
+          "is-qualified": false,
+          "status": [
+            "Lost"
+          ],
+          "reply-status": [
+            "Missed"
+          ],
+          "ad": {
+            "link_keys": [
+              "A6"
+            ]
+          },
+          "handler": {
+            "link_keys": [
+              "H2"
+            ]
+          },
+          "closed-at": {
+            "at_local": "17:00",
+            "days_ago": 1
+          },
+          "lost-reason": [
+            "Poor fit"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Handlers",
+      "provenance": "reconstructed",
+      "purpose": "Handler roster, weekly capacity and lead outcomes",
+      "fields": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "handler-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "handler-name",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "weekly-lead-capacity",
+            "type": "number",
+            "description": "Expected number of leads this handler can process in seven days."
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "active",
+            "type": "checkbox"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "open-leads",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[handler-id]=[handler-id],CurrentValue.[status]=\"Open\")).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "leads-7d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[handler-id]=[handler-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(7,0,0,0))).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "capacity-index",
+            "type": "formula",
+            "expression": "IF(AND([weekly-lead-capacity]>0,NOT(ISBLANK([leads-7d]))),[leads-7d]/[weekly-lead-capacity],\"\")"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "replies",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[handler-id]=[handler-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[reply-status]=\"Replied\")).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reply-status-known",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[handler-id]=[handler-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),OR(CurrentValue.[reply-status]=\"Replied\",CurrentValue.[reply-status]=\"Missed\"))).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "leads-28d",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[handler-id]=[handler-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0))).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "reply-miss-rate",
+            "type": "formula",
+            "expression": "IF(OR([leads-28d]<=0,[reply-status-known]!=[leads-28d]),\"\",1-[replies]/[leads-28d])"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-replied",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[handler-id]=[handler-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[reply-status]=\"Replied\",CurrentValue.[is-qualified]=TRUE())).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-won",
+            "type": "formula",
+            "expression": "[Leads].FILTER(AND(CurrentValue.[handler-id]=[handler-id],NOT(ISBLANK(CurrentValue.[date])),CurrentValue.[date]<TODAY(),CurrentValue.[date]>=TODAY()-DURATION(28,0,0,0),CurrentValue.[reply-status]=\"Replied\",CurrentValue.[is-qualified]=TRUE(),CurrentValue.[status]=\"Won\")).[lead-id].LISTCOMBINE().COUNTA()"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "qualified-to-won-rate",
+            "type": "formula",
+            "expression": "IF(AND([qualified-replied]>0,NOT(ISBLANK([qualified-won]))),[qualified-won]/[qualified-replied],\"\")"
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Handler workload",
+            "type": "grid"
+          },
+          "reuse_default": true
+        }
+      ],
+      "demo_rows": [
+        {
+          "handler-id": "H1",
+          "handler-name": "Demo handler 1",
+          "weekly-lead-capacity": 50,
+          "active": true
+        },
+        {
+          "handler-id": "H2",
+          "handler-name": "Demo handler 2",
+          "weekly-lead-capacity": 50,
+          "active": true
+        }
+      ]
+    },
+    {
+      "name": "Campaigns",
+      "provenance": "reconstructed",
+      "purpose": "Optional manually maintained campaign metadata",
+      "fields": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "campaign-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "campaign-name",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "objective",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "notes",
+            "type": "text"
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Campaign register",
+            "type": "grid"
+          },
+          "reuse_default": true
+        }
+      ],
+      "demo_rows": [
+        {
+          "campaign-id": "C1",
+          "campaign-name": "Demo conversations",
+          "objective": "Messaging"
+        }
+      ]
+    },
+    {
+      "name": "Ad Sets",
+      "provenance": "reconstructed",
+      "purpose": "Optional manually maintained ad set metadata",
+      "fields": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ad-set-id",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "ad-set-name",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "audience",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "notes",
+            "type": "text"
+          }
+        },
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "parent-campaign",
+            "type": "link",
+            "link_table": "Campaigns",
+            "bidirectional": false
+          }
+        }
+      ],
+      "views": [
+        {
+          "provenance": "reconstructed",
+          "cli": {
+            "name": "Ad set register",
+            "type": "grid"
+          },
+          "reuse_default": true
+        }
+      ],
+      "demo_rows": [
+        {
+          "ad-set-id": "S1",
+          "ad-set-name": "Demo audience",
+          "audience": "Broad",
+          "parent-campaign": {
+            "link_keys": [
+              "C1"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "formula_order": [
+    [
+      "Targets",
+      "breakeven-roas"
+    ],
+    [
+      "Ad Daily",
+      "date"
+    ],
+    [
+      "Ad Daily",
+      "conversation-action"
+    ],
+    [
+      "Ad Daily",
+      "conversations"
+    ],
+    [
+      "Ad Daily",
+      "ctr"
+    ],
+    [
+      "Ad Daily",
+      "cpm"
+    ],
+    [
+      "Ad Daily",
+      "frequency"
+    ],
+    [
+      "Ad Daily",
+      "click-to-conversation"
+    ],
+    [
+      "Ad Daily",
+      "cost-per-conversation"
+    ],
+    [
+      "Leads",
+      "row-key"
+    ],
+    [
+      "Leads",
+      "is-open"
+    ],
+    [
+      "Leads",
+      "is-won"
+    ],
+    [
+      "Ads",
+      "spend-7d"
+    ],
+    [
+      "Ads",
+      "impressions-7d"
+    ],
+    [
+      "Ads",
+      "clicks-7d"
+    ],
+    [
+      "Ads",
+      "reach-7d"
+    ],
+    [
+      "Ads",
+      "conversations-7d"
+    ],
+    [
+      "Ads",
+      "ctr-7d"
+    ],
+    [
+      "Ads",
+      "cpm-7d"
+    ],
+    [
+      "Ads",
+      "frequency-7d"
+    ],
+    [
+      "Ads",
+      "click-to-conversation-7d"
+    ],
+    [
+      "Ads",
+      "spend-prior-7d"
+    ],
+    [
+      "Ads",
+      "impressions-prior-7d"
+    ],
+    [
+      "Ads",
+      "clicks-prior-7d"
+    ],
+    [
+      "Ads",
+      "reach-prior-7d"
+    ],
+    [
+      "Ads",
+      "conversations-prior-7d"
+    ],
+    [
+      "Ads",
+      "ctr-prior-7d"
+    ],
+    [
+      "Ads",
+      "cpm-prior-7d"
+    ],
+    [
+      "Ads",
+      "frequency-prior-7d"
+    ],
+    [
+      "Ads",
+      "click-to-conversation-prior-7d"
+    ],
+    [
+      "Ads",
+      "spend-28d"
+    ],
+    [
+      "Ads",
+      "impressions-28d"
+    ],
+    [
+      "Ads",
+      "clicks-28d"
+    ],
+    [
+      "Ads",
+      "reach-28d"
+    ],
+    [
+      "Ads",
+      "conversations-28d"
+    ],
+    [
+      "Ads",
+      "qualified-28d"
+    ],
+    [
+      "Ads",
+      "qualified-won-28d"
+    ],
+    [
+      "Ads",
+      "won-revenue-28d"
+    ],
+    [
+      "Ads",
+      "ctr-28d"
+    ],
+    [
+      "Ads",
+      "cpm-28d"
+    ],
+    [
+      "Ads",
+      "frequency-28d"
+    ],
+    [
+      "Ads",
+      "click-to-conversation-28d"
+    ],
+    [
+      "Ads",
+      "qualified-rate-28d"
+    ],
+    [
+      "Ads",
+      "cost-per-conversation-28d"
+    ],
+    [
+      "Ads",
+      "cost-per-qualified-28d"
+    ],
+    [
+      "Ads",
+      "qualified-to-won-rate-28d"
+    ],
+    [
+      "Ads",
+      "roas-28d"
+    ],
+    [
+      "Ads",
+      "ctr"
+    ],
+    [
+      "Ads",
+      "cpm"
+    ],
+    [
+      "Ads",
+      "frequency"
+    ],
+    [
+      "Ads",
+      "click-to-conversation"
+    ],
+    [
+      "Ads",
+      "qualified"
+    ],
+    [
+      "Ads",
+      "qualified-rate"
+    ],
+    [
+      "Ads",
+      "qualified-to-won-rate"
+    ],
+    [
+      "Ads",
+      "open-leads"
+    ],
+    [
+      "Ads",
+      "replies"
+    ],
+    [
+      "Ads",
+      "reply-miss-rate"
+    ],
+    [
+      "Ads",
+      "average-order-value"
+    ],
+    [
+      "Ads",
+      "gross-margin-per-order"
+    ],
+    [
+      "Ads",
+      "t-cost-per-qualified"
+    ],
+    [
+      "Ads",
+      "t-cost-per-conversation"
+    ],
+    [
+      "Ads",
+      "minimum-spend"
+    ],
+    [
+      "Ads",
+      "minimum-qualified"
+    ],
+    [
+      "Ads",
+      "minimum-click-to-conversation"
+    ],
+    [
+      "Ads",
+      "minimum-ctr"
+    ],
+    [
+      "Ads",
+      "breakeven-roas"
+    ],
+    [
+      "Ads",
+      "roas-vs-breakeven"
+    ],
+    [
+      "Account",
+      "spend-28d"
+    ],
+    [
+      "Account",
+      "impressions-28d"
+    ],
+    [
+      "Account",
+      "clicks-28d"
+    ],
+    [
+      "Account",
+      "reach-28d"
+    ],
+    [
+      "Account",
+      "conversations-28d"
+    ],
+    [
+      "Account",
+      "lead-count-28d"
+    ],
+    [
+      "Account",
+      "qualified-28d"
+    ],
+    [
+      "Account",
+      "qualified-won-28d"
+    ],
+    [
+      "Account",
+      "won-revenue-28d"
+    ],
+    [
+      "Account",
+      "ctr-28d"
+    ],
+    [
+      "Account",
+      "cpm-28d"
+    ],
+    [
+      "Account",
+      "frequency-28d"
+    ],
+    [
+      "Account",
+      "click-to-conversation-28d"
+    ],
+    [
+      "Account",
+      "qualified-rate-28d"
+    ],
+    [
+      "Account",
+      "cost-per-conversation-28d"
+    ],
+    [
+      "Account",
+      "cost-per-qualified-28d"
+    ],
+    [
+      "Account",
+      "qualified-to-won-rate-28d"
+    ],
+    [
+      "Account",
+      "roas-28d"
+    ],
+    [
+      "Account",
+      "spend-prior-28d"
+    ],
+    [
+      "Account",
+      "won-revenue-prior-28d"
+    ],
+    [
+      "Account",
+      "roas-prior-28d"
+    ],
+    [
+      "Account",
+      "ctr"
+    ],
+    [
+      "Account",
+      "cpm"
+    ],
+    [
+      "Account",
+      "frequency"
+    ],
+    [
+      "Account",
+      "click-to-conversation"
+    ],
+    [
+      "Account",
+      "qualified"
+    ],
+    [
+      "Account",
+      "qualified-rate"
+    ],
+    [
+      "Account",
+      "qualified-to-won-rate"
+    ],
+    [
+      "Account",
+      "open-leads"
+    ],
+    [
+      "Account",
+      "replies"
+    ],
+    [
+      "Account",
+      "reply-miss-rate"
+    ],
+    [
+      "Account",
+      "average-order-value"
+    ],
+    [
+      "Account",
+      "gross-margin-per-order"
+    ],
+    [
+      "Account",
+      "t-cost-per-qualified"
+    ],
+    [
+      "Account",
+      "breakeven-roas"
+    ],
+    [
+      "Account",
+      "roas-vs-breakeven"
+    ],
+    [
+      "Account",
+      "roas-vs-breakeven-prior-28d"
+    ],
+    [
+      "Ads",
+      "verdict"
+    ],
+    [
+      "Account",
+      "weekly-lead-capacity"
+    ],
+    [
+      "Account",
+      "lead-count-7d"
+    ],
+    [
+      "Account",
+      "closed-leads-7d"
+    ],
+    [
+      "Account",
+      "capacity-index"
+    ],
+    [
+      "Handlers",
+      "open-leads"
+    ],
+    [
+      "Handlers",
+      "leads-7d"
+    ],
+    [
+      "Handlers",
+      "capacity-index"
+    ],
+    [
+      "Handlers",
+      "replies"
+    ],
+    [
+      "Handlers",
+      "reply-status-known"
+    ],
+    [
+      "Handlers",
+      "leads-28d"
+    ],
+    [
+      "Handlers",
+      "reply-miss-rate"
+    ],
+    [
+      "Handlers",
+      "qualified-replied"
+    ],
+    [
+      "Handlers",
+      "qualified-won"
+    ],
+    [
+      "Handlers",
+      "qualified-to-won-rate"
+    ]
+  ],
+  "demo": {
+    "provenance": "Reconstructed synthetic fixtures preserving the documented A3/A5 example and 6700 total spend.",
+    "keep_tables": [
+      "Account",
+      "Targets"
+    ],
+    "reset_after_demo": {
+      "Account": {
+        "account-currency": null,
+        "sync-last-run": null
+      }
+    },
+    "expected": {
+      "Account": {
+        "spend-28d": 6700,
+        "qualified": 26,
+        "conversations-28d": 297
+      },
+      "Ads": {
+        "A1": {
+          "verdict": "HOLD"
+        },
+        "A2": {
+          "verdict": "REFRESH"
+        },
+        "A3": {
+          "verdict": "KILL"
+        },
+        "A4": {
+          "verdict": "FIX HANDOFF"
+        },
+        "A5": {
+          "verdict": "SCALE"
+        },
+        "A6": {
+          "verdict": "INSUFFICIENT DATA"
+        }
+      },
+      "mirror": {
+        "A3": {
+          "cost-per-conversation-28d": 11.666667,
+          "cost-per-qualified-28d": 583.333333
+        },
+        "A5": {
+          "cost-per-conversation-28d": 44,
+          "cost-per-qualified-28d": 200
+        }
+      }
+    }
+  },
+  "dashboard": {
+    "provenance": "reconstructed",
+    "name": "Meta Performance",
+    "blocks": [
+      {
+        "provenance": "reconstructed",
+        "name": "How to read this board",
+        "type": "text",
+        "data_config": {
+          "text": "Check sync freshness and lead capacity before acting on an ad verdict. Dates use the Base time zone. Multi-day frequency uses summed daily reach."
+        },
+        "position": {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Spend · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "spend-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 2,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Qualified leads · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "qualified-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 3,
+          "y": 2,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Cost per qualified · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "cost-per-qualified-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 6,
+          "y": 2,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "ROAS · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "roas-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 9,
+          "y": 2,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Breakeven ROAS",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "breakeven-roas",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 4,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "ROAS vs breakeven",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "roas-vs-breakeven",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 3,
+          "y": 4,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Capacity index",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "capacity-index",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 6,
+          "y": 4,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Open leads",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "open-leads",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 9,
+          "y": 4,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Conversations · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "conversations-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 6,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Cost per conversation · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "cost-per-conversation-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 3,
+          "y": 6,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Click to conversation · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "click-to-conversation-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 6,
+          "y": 6,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Qualified to won · 28 days",
+        "type": "statistics",
+        "data_config": {
+          "table_name": "Account",
+          "series": [
+            {
+              "field_name": "qualified-to-won-rate-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 9,
+          "y": 6,
+          "w": 3,
+          "h": 2
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Daily spend",
+        "type": "line",
+        "data_config": {
+          "table_name": "Ad Daily",
+          "group_by": [
+            {
+              "field_name": "date",
+              "mode": "integrated"
+            }
+          ],
+          "series": [
+            {
+              "field_name": "spend",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 8,
+          "w": 6,
+          "h": 4
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Daily conversations",
+        "type": "line",
+        "data_config": {
+          "table_name": "Ad Daily",
+          "group_by": [
+            {
+              "field_name": "date",
+              "mode": "integrated"
+            }
+          ],
+          "series": [
+            {
+              "field_name": "conversations",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 6,
+          "y": 8,
+          "w": 6,
+          "h": 4
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Ad verdicts",
+        "type": "ring",
+        "data_config": {
+          "table_name": "Ads",
+          "group_by": [
+            {
+              "field_name": "verdict",
+              "mode": "integrated"
+            }
+          ],
+          "count_all": true
+        },
+        "position": {
+          "x": 0,
+          "y": 12,
+          "w": 6,
+          "h": 4
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Cost per qualified by ad · 28 days",
+        "type": "bar",
+        "data_config": {
+          "table_name": "Ads",
+          "group_by": [
+            {
+              "field_name": "ad-id",
+              "mode": "integrated"
+            }
+          ],
+          "series": [
+            {
+              "field_name": "cost-per-qualified-28d",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 6,
+          "y": 12,
+          "w": 6,
+          "h": 4
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Open leads by handler",
+        "type": "bar",
+        "data_config": {
+          "table_name": "Handlers",
+          "group_by": [
+            {
+              "field_name": "handler-name",
+              "mode": "integrated"
+            }
+          ],
+          "series": [
+            {
+              "field_name": "open-leads",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 16,
+          "w": 6,
+          "h": 4
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Qualified close rate by handler",
+        "type": "bar",
+        "data_config": {
+          "table_name": "Handlers",
+          "group_by": [
+            {
+              "field_name": "handler-name",
+              "mode": "integrated"
+            }
+          ],
+          "series": [
+            {
+              "field_name": "qualified-to-won-rate",
+              "rollup": "SUM"
+            }
+          ]
+        },
+        "position": {
+          "x": 6,
+          "y": 16,
+          "w": 6,
+          "h": 4
+        }
+      },
+      {
+        "provenance": "reconstructed",
+        "name": "Read the sales figures with workload",
+        "type": "text",
+        "data_config": {
+          "text": "Read handler close rates alongside open leads and measured reply coverage. Enter lead outcomes and loss reasons in Leads."
+        },
+        "position": {
+          "x": 0,
+          "y": 20,
+          "w": 12,
+          "h": 4
+        }
+      }
+    ],
+    "manual_steps": [
+      "On desktop Lark open this Base. In its sidebar click + and choose Dashboard. Rename it to the dashboard name.",
+      "For each missing block use Add block, choose its type, and set the block title. For Text paste data_config.text. For a chart choose the stated table, optional grouping field and aggregation. For count_all use Record count. For a metric card choose the single series and its aggregation.",
+      "Drag or resize blocks in the listed position order on the 12-column layout, then reopen the dashboard and compare every title, source, grouping, aggregation and placement against this file."
+    ]
+  },
+  "workflow": {
+    "provenance": "reconstructed payload based on recovered flow",
+    "enabled": false,
+    "schedule": {
+      "zone": "Base time zone",
+      "default_local_time": "07:00"
+    },
+    "bindings": {
+      "WORKFLOW_CLIENT_TOKEN": "A unique stable creation UUID per Base. Keep it for a resume of the same create.",
+      "FIRST_LOCAL_RUN": "A future yyyy-MM-dd HH:mm in the agreed Base timezone, at the schedule time.",
+      "GRAPH_API_VERSION": "During build use a syntactically valid version marker such as v0.0. At wiring replace it with a Graph version supported in the owner's Meta app.",
+      "META_AD_ACCOUNT_ID": "During build use 0. At wiring replace it with the numeric account ID without act_.",
+      "META_ACCESS_TOKEN": "During build use UNCONFIGURED. The owner replaces both HTTP Authorization values at wiring.",
+      "FIELD_ID_AD_DAILY_AD_ID": "Resolve the actual field ID of ad-id in Ad Daily with +field-list."
+    },
+    "request": {
+      "client_token": "{{WORKFLOW_CLIENT_TOKEN}}",
+      "title": "Meta Ads · Daily Sync",
+      "steps": [
+        {
+          "id": "timer",
+          "type": "TimerTrigger",
+          "title": "Daily schedule",
+          "next": "find_today",
+          "data": {
+            "rule": "DAILY",
+            "start_time": "{{FIRST_LOCAL_RUN}}",
+            "is_never_end": true
+          }
+        },
+        {
+          "id": "find_today",
+          "type": "FindRecordAction",
+          "title": "Find today's completed sync",
+          "next": "day_gate",
+          "data": {
+            "table_name": "Account",
+            "field_names": [
+              "sync-last-run"
+            ],
+            "should_proceed_when_no_results": true,
+            "filter_info": {
+              "conjunction": "and",
+              "conditions": [
+                {
+                  "field_name": "sync-last-run",
+                  "operator": "is",
+                  "value": [
+                    {
+                      "value_type": "date",
+                      "value": "today"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "day_gate",
+          "type": "IfElseBranch",
+          "title": "Continue only if no sync completed today",
+          "next": null,
+          "data": {
+            "condition": {
+              "conjunction": "or",
+              "conditions": [
+                {
+                  "conjunction": "and",
+                  "conditions": [
+                    {
+                      "left_value": {
+                        "value_type": "ref",
+                        "value": "$.find_today.recordNum"
+                      },
+                      "operator": "is",
+                      "right_value": [
+                        {
+                          "value_type": "number",
+                          "value": 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "children": {
+            "links": [
+              {
+                "kind": "if_true",
+                "to": "insights"
+              },
+              {
+                "kind": "if_false",
+                "to": "day_gate_stop"
+              }
+            ]
+          }
+        },
+        {
+          "id": "day_gate_stop",
+          "type": "Delay",
+          "title": "End without writing",
+          "next": null,
+          "data": {
+            "duration": 1
+          }
+        },
+        {
+          "id": "insights",
+          "type": "HTTPClientAction",
+          "title": "Fetch yesterday's ad Insights",
+          "next": "insights_ok",
+          "data": {
+            "method": "GET",
+            "body_type": "none",
+            "url": [
+              {
+                "value_type": "text",
+                "value": "https://graph.facebook.com/{{GRAPH_API_VERSION}}/act_{{META_AD_ACCOUNT_ID}}/insights"
+              }
+            ],
+            "headers": [
+              {
+                "key": "Authorization",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "Bearer {{META_ACCESS_TOKEN}}"
+                  }
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "key": "level",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "ad"
+                  }
+                ]
+              },
+              {
+                "key": "date_preset",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "yesterday"
+                  }
+                ]
+              },
+              {
+                "key": "limit",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "500"
+                  }
+                ]
+              },
+              {
+                "key": "fields",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "ad_id,ad_name,spend,impressions,reach,inline_link_clicks,date_start,actions,account_currency"
+                  }
+                ]
+              }
+            ],
+            "response_type": "json",
+            "response_value": "{\"data\":[{\"ad_id\":\"123\",\"ad_name\":\"Example\",\"spend\":22.75,\"impressions\":1100,\"reach\":805,\"inline_link_clicks\":25,\"date_start\":\"2026-12-07\",\"actions\":[{\"action_type\":\"onsite_conversion.messaging_conversation_started_7d\",\"value\":\"2\"}],\"account_currency\":\"MYR\"}],\"paging\":{\"next\":\"https://example.invalid/next\"}}"
+          }
+        },
+        {
+          "id": "insights_ok",
+          "type": "IfElseBranch",
+          "title": "Require a successful single Insights page",
+          "next": null,
+          "data": {
+            "condition": {
+              "conjunction": "or",
+              "conditions": [
+                {
+                  "conjunction": "and",
+                  "conditions": [
+                    {
+                      "left_value": {
+                        "value_type": "ref",
+                        "value": "$.insights.status_code"
+                      },
+                      "operator": "is",
+                      "right_value": [
+                        {
+                          "value_type": "number",
+                          "value": 200
+                        }
+                      ]
+                    },
+                    {
+                      "left_value": {
+                        "value_type": "ref",
+                        "value": "$.insights.body.paging.next"
+                      },
+                      "operator": "isEmpty",
+                      "right_value": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "children": {
+            "links": [
+              {
+                "kind": "if_true",
+                "to": "statuses"
+              },
+              {
+                "kind": "if_false",
+                "to": "insights_ok_stop"
+              }
+            ]
+          }
+        },
+        {
+          "id": "insights_ok_stop",
+          "type": "Delay",
+          "title": "End without writing",
+          "next": null,
+          "data": {
+            "duration": 1
+          }
+        },
+        {
+          "id": "statuses",
+          "type": "HTTPClientAction",
+          "title": "Fetch ad status",
+          "next": "statuses_ok",
+          "data": {
+            "method": "GET",
+            "body_type": "none",
+            "url": [
+              {
+                "value_type": "text",
+                "value": "https://graph.facebook.com/{{GRAPH_API_VERSION}}/act_{{META_AD_ACCOUNT_ID}}/ads"
+              }
+            ],
+            "headers": [
+              {
+                "key": "Authorization",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "Bearer {{META_ACCESS_TOKEN}}"
+                  }
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "key": "limit",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "500"
+                  }
+                ]
+              },
+              {
+                "key": "fields",
+                "value": [
+                  {
+                    "value_type": "text",
+                    "value": "id,effective_status"
+                  }
+                ]
+              }
+            ],
+            "response_type": "json",
+            "response_value": "{\"data\":[{\"id\":\"123\",\"effective_status\":\"ACTIVE\"}],\"paging\":{\"next\":\"https://example.invalid/next\"}}"
+          }
+        },
+        {
+          "id": "statuses_ok",
+          "type": "IfElseBranch",
+          "title": "Require a successful single ads page",
+          "next": null,
+          "data": {
+            "condition": {
+              "conjunction": "or",
+              "conditions": [
+                {
+                  "conjunction": "and",
+                  "conditions": [
+                    {
+                      "left_value": {
+                        "value_type": "ref",
+                        "value": "$.statuses.status_code"
+                      },
+                      "operator": "is",
+                      "right_value": [
+                        {
+                          "value_type": "number",
+                          "value": 200
+                        }
+                      ]
+                    },
+                    {
+                      "left_value": {
+                        "value_type": "ref",
+                        "value": "$.statuses.body.paging.next"
+                      },
+                      "operator": "isEmpty",
+                      "right_value": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "children": {
+            "links": [
+              {
+                "kind": "if_true",
+                "to": "load_insights"
+              },
+              {
+                "kind": "if_false",
+                "to": "statuses_ok_stop"
+              }
+            ]
+          }
+        },
+        {
+          "id": "statuses_ok_stop",
+          "type": "Delay",
+          "title": "End without writing",
+          "next": null,
+          "data": {
+            "duration": 1
+          }
+        },
+        {
+          "id": "load_insights",
+          "type": "Loop",
+          "title": "Write daily Insights rows",
+          "next": "find_unlinked",
+          "data": {
+            "data": [
+              {
+                "value_type": "ref",
+                "value": "$.insights.body.data"
+              }
+            ],
+            "loop_mode": "end",
+            "max_loop_times": 500
+          },
+          "children": {
+            "links": [
+              {
+                "kind": "loop_start",
+                "to": "find_ad"
+              }
+            ]
+          }
+        },
+        {
+          "id": "find_ad",
+          "type": "FindRecordAction",
+          "title": "Find the parent ad",
+          "next": "write_daily",
+          "data": {
+            "table_name": "Ads",
+            "field_names": [
+              "ad-id"
+            ],
+            "should_proceed_when_no_results": true,
+            "filter_info": {
+              "conjunction": "and",
+              "conditions": [
+                {
+                  "field_name": "ad-id",
+                  "operator": "is",
+                  "value": [
+                    {
+                      "value_type": "ref",
+                      "value": "$.load_insights.item.ad_id"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "write_daily",
+          "type": "AddRecordAction",
+          "title": "Write one raw daily row",
+          "next": null,
+          "data": {
+            "table_name": "Ad Daily",
+            "field_values": [
+              {
+                "field_name": "row-key",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.ad_id"
+                  },
+                  {
+                    "value_type": "text",
+                    "value": "__"
+                  },
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.date_start"
+                  }
+                ]
+              },
+              {
+                "field_name": "ad-id",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.ad_id"
+                  }
+                ]
+              },
+              {
+                "field_name": "spend",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.spend"
+                  }
+                ]
+              },
+              {
+                "field_name": "impressions",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.impressions"
+                  }
+                ]
+              },
+              {
+                "field_name": "reach",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.reach"
+                  }
+                ]
+              },
+              {
+                "field_name": "inline-link-clicks",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.inline_link_clicks"
+                  }
+                ]
+              },
+              {
+                "field_name": "actions-raw",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.load_insights.item.actions"
+                  }
+                ]
+              },
+              {
+                "field_name": "ad",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.find_ad.firstfieldsRecord.recordId"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "find_unlinked",
+          "type": "FindRecordAction",
+          "title": "Find unlinked daily records",
+          "next": "create_parents",
+          "data": {
+            "table_name": "Ad Daily",
+            "field_names": [
+              "ad-id"
+            ],
+            "should_proceed_when_no_results": true,
+            "filter_info": {
+              "conjunction": "and",
+              "conditions": [
+                {
+                  "field_name": "ad",
+                  "operator": "isEmpty",
+                  "value": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "create_parents",
+          "type": "Loop",
+          "title": "Create missing Ads then link their daily rows",
+          "next": "refresh_names",
+          "data": {
+            "data": [
+              {
+                "value_type": "ref",
+                "value": "$.find_unlinked.fieldRecords"
+              }
+            ],
+            "loop_mode": "end",
+            "max_loop_times": 500
+          },
+          "children": {
+            "links": [
+              {
+                "kind": "loop_start",
+                "to": "add_parent"
+              }
+            ]
+          }
+        },
+        {
+          "id": "add_parent",
+          "type": "AddRecordAction",
+          "title": "Add missing ad",
+          "next": "link_daily",
+          "data": {
+            "table_name": "Ads",
+            "field_values": [
+              {
+                "field_name": "ad-id",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.create_parents.item.{{FIELD_ID_AD_DAILY_AD_ID}}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "link_daily",
+          "type": "SetRecordAction",
+          "title": "Attach daily rows to the new ad",
+          "next": null,
+          "data": {
+            "table_name": "Ad Daily",
+            "filter_info": {
+              "conjunction": "and",
+              "conditions": [
+                {
+                  "field_name": "ad-id",
+                  "operator": "is",
+                  "value": [
+                    {
+                      "value_type": "ref",
+                      "value": "$.create_parents.item.{{FIELD_ID_AD_DAILY_AD_ID}}"
+                    }
+                  ]
+                }
+              ]
+            },
+            "field_values": [
+              {
+                "field_name": "ad",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.add_parent.recordId"
+                  }
+                ]
+              }
+            ],
+            "max_set_record_num": 500
+          }
+        },
+        {
+          "id": "refresh_names",
+          "type": "Loop",
+          "title": "Refresh ad names",
+          "next": "refresh_status",
+          "data": {
+            "data": [
+              {
+                "value_type": "ref",
+                "value": "$.insights.body.data"
+              }
+            ],
+            "loop_mode": "end",
+            "max_loop_times": 500
+          },
+          "children": {
+            "links": [
+              {
+                "kind": "loop_start",
+                "to": "set_name"
+              }
+            ]
+          }
+        },
+        {
+          "id": "set_name",
+          "type": "SetRecordAction",
+          "title": "Write ad name",
+          "next": null,
+          "data": {
+            "table_name": "Ads",
+            "filter_info": {
+              "conjunction": "and",
+              "conditions": [
+                {
+                  "field_name": "ad-id",
+                  "operator": "is",
+                  "value": [
+                    {
+                      "value_type": "ref",
+                      "value": "$.refresh_names.item.ad_id"
+                    }
+                  ]
+                }
+              ]
+            },
+            "field_values": [
+              {
+                "field_name": "ad-name",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.refresh_names.item.ad_name"
+                  }
+                ]
+              }
+            ],
+            "max_set_record_num": 500
+          }
+        },
+        {
+          "id": "refresh_status",
+          "type": "Loop",
+          "title": "Write statuses and freshness",
+          "next": "stamp",
+          "data": {
+            "data": [
+              {
+                "value_type": "ref",
+                "value": "$.statuses.body.data"
+              }
+            ],
+            "loop_mode": "end",
+            "max_loop_times": 500
+          },
+          "children": {
+            "links": [
+              {
+                "kind": "loop_start",
+                "to": "set_status"
+              }
+            ]
+          }
+        },
+        {
+          "id": "set_status",
+          "type": "SetRecordAction",
+          "title": "Write effective status and sync time",
+          "next": null,
+          "data": {
+            "table_name": "Ads",
+            "filter_info": {
+              "conjunction": "and",
+              "conditions": [
+                {
+                  "field_name": "ad-id",
+                  "operator": "is",
+                  "value": [
+                    {
+                      "value_type": "ref",
+                      "value": "$.refresh_status.item.id"
+                    }
+                  ]
+                }
+              ]
+            },
+            "field_values": [
+              {
+                "field_name": "effective-status",
+                "value": [
+                  {
+                    "value_type": "ref",
+                    "value": "$.refresh_status.item.effective_status"
+                  }
+                ]
+              },
+              {
+                "field_name": "last-synced",
+                "value": [
+                  {
+                    "value_type": "date",
+                    "value": "now"
+                  }
+                ]
+              }
+            ],
+            "max_set_record_num": 500
+          }
+        },
+        {
+          "id": "stamp",
+          "type": "SetRecordAction",
+          "title": "Stamp the completed run last",
+          "next": null,
+          "data": {
+            "table_name": "Account",
+            "filter_info": {
+              "conjunction": "and",
+              "conditions": [
+                {
+                  "field_name": "account",
+                  "operator": "is",
+                  "value": [
+                    {
+                      "value_type": "text",
+                      "value": "Meta account"
+                    }
+                  ]
+                }
+              ]
+            },
+            "field_values": [
+              {
+                "field_name": "sync-last-run",
+                "value": [
+                  {
+                    "value_type": "date",
+                    "value": "now"
+                  }
+                ]
+              }
+            ],
+            "max_set_record_num": 500
+          }
+        }
+      ]
+    },
+    "manual_steps": [
+      "In desktop Lark, open the Base, choose Workflow in the lower left and then + New workflow > Create from scratch. If the workflow title already exists, edit that workflow instead. Keep it disabled.",
+      "Name it from request.title. Start with the Scheduled time trigger, set Daily, the first run and local time from schedule and the resolved binding, and no end date.",
+      "Add each action from request.steps in next order. For Find records use table_name, field_names, the listed filters and Continue if no records are found. For condition branches copy the listed condition, connect each branch to its listed node. For the false path add Wait for one minute and let it terminate there. For Loop use the specified output list, set the iteration cap to 500, stop on errors, add the loop-only actions on its inner path and continue at next after the loop.",
+      "For each Send HTTP request action select GET, enter the URL, query parameters and Authorization header from its data, select JSON response and paste response_value as sample. Leave the placeholder credentials in place until wiring.",
+      "For Add record and Update records choose table_name, enter each listed field mapping and, for updates, set the listed filters and maximum records. For each $. reference use Insert variable and choose the named step output or the loop's current item. The ad link gets the found or created Ads record. For row-key insert ad_id, then __ as text, then date_start. For now use Current time.",
+      "Save the workflow disabled. Reopen it and check the entire graph and each action against request.steps. If the tenant cannot express a required mapping, leave it disabled and report the mismatch."
+    ]
+  }
+}

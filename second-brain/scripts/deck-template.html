@@ -1,0 +1,2178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Command Deck</title>
+<style>
+  :root{
+    --bg:#0e1014; --ink:#eef1f5; --ink2:#c4cad3; --muted:#8b929c; --faint:#5b626c;
+    --line:rgba(255,255,255,.08); --hair:rgba(255,255,255,.055);
+    --accent:#ff7a1f; --accent-ink:#ffb680;
+    --glass:rgba(255,255,255,.055);
+    --ease:cubic-bezier(.32,.72,0,1); --easeio:cubic-bezier(.52,0,.22,1);
+    --st-ns:#8b929c; --st-ip:#9dc0ff; --st-wf:#f0b45e; --st-bl:#ff9d9d; --st-dn:#7fd8a6;
+    --st-cx:#6c747e;   /* cancelled: closed like done, drawn beside it */
+    --meet:#c9b8ff;    /* the meeting chip */
+    --dep:#7fd7c4;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{color:var(--ink);font-family:var(--font);font-size:13.5px;-webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(120% 70% at 8% -8%, rgba(84,116,180,.22), transparent 52%),
+      radial-gradient(80% 80% at 98% 2%, rgba(255,122,31,.13), transparent 50%),
+      radial-gradient(130% 120% at 78% 116%, rgba(126,96,190,.18), transparent 55%),
+      linear-gradient(160deg,#15181f 0%,#0e1014 55%,#0a0c0f 100%);
+    background-attachment:fixed; height:100%; overflow:hidden; display:flex; flex-direction:column}
+  html{height:100%}
+  .split{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 402px;min-height:0;
+    transition:grid-template-columns .38s var(--easeio)}
+  .split.norail{grid-template-columns:minmax(0,1fr) 0px}
+  .split.norail .pane-r{border-left-color:transparent;background-color:transparent}
+  .split.norail .railinner{opacity:0;transform:translateX(22px)}
+  .railbtn{align-self:center;height:24px;font-size:11.5px;gap:6px}
+  .railbtn .gl2{display:flex;gap:2px}
+  .railbtn .gl2 i{width:4px;height:11px;border-radius:1.5px;background:rgba(255,255,255,.3)}
+  .railbtn .gl2 i:last-child{width:6px}
+  .railbtn[data-on="1"] .gl2 i:last-child{background:var(--accent)}
+  .pane{overflow-y:auto;overflow-x:hidden;min-width:0;min-height:0;scrollbar-width:thin}
+  .pane::-webkit-scrollbar{width:9px}
+  .pane::-webkit-scrollbar-thumb{background:rgba(255,255,255,.11);border-radius:99px}
+  .pane::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+  .pane-l{padding:0 40px 110px}
+  .pane-r{padding:0;border-left:1px solid var(--line);background:rgba(255,255,255,.014);
+    transition:border-color .38s var(--easeio),background-color .38s var(--easeio)}
+  .railinner{width:402px;padding:0 34px 110px;
+    transition:opacity .26s var(--easeio),transform .38s var(--easeio)}
+  .railinner > div:first-child{padding-top:34px}
+  .railinner > div + div{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
+  @media(max-width:1100px){
+    body{overflow:auto;display:block;height:auto}
+    .split{display:block}
+    .pane{overflow:visible}
+    .pane-r{border-left:none;border-top:1px solid var(--line);margin-top:22px}
+  }
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ⛔ flex-wrap plus a MINIMUM height, not a fixed one: the bar carries five
+     things now and a narrow window used to squeeze them until the title itself
+     broke across two lines mid-phrase. Wrapping whole items and letting the bar
+     grow keeps every one of them readable; at any width that fits, nothing
+     wraps and the bar is the same 50px it always was. */
+  .bar{flex:0 0 auto;z-index:40;display:flex;flex-wrap:wrap;align-items:baseline;gap:11px;padding:0 26px;min-height:50px;
+    background:rgba(14,16,20,.6);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+    border-bottom:1px solid rgba(255,255,255,.06)}
+  .bar h1{font-size:15px;margin:0;font-weight:650;letter-spacing:-.01em;align-self:center;white-space:nowrap}
+  .bar .biz{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.03em;align-self:center}
+  .bar .stamp{margin-left:auto;margin-right:12px;font-size:10.5px;color:var(--faint);align-self:center;font-variant-numeric:tabular-nums}
+  .bar .stamp.stale{color:var(--st-wf);font-weight:600}
+  .bar .stamp.stale .nudge{color:var(--muted);font-weight:400;margin-left:7px}
+  /* What the generator actually read, sitting beside the generation stamp: the
+     same three numbers the build prints, plus the count of files it could not
+     read at all. That last one only appears when it is not zero, and it is the
+     reason this line exists on the page instead of only in a terminal. */
+  .bar .counts{margin-right:12px;font-size:10.5px;color:var(--faint);align-self:center;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bar .counts .warn{color:var(--st-wf);font-weight:600;margin-left:7px}
+
+  .ctl{cursor:pointer;user-select:none;font-size:12px;color:var(--ink2);background:rgba(255,255,255,.05);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.10);
+    border-radius:10px;height:27px;padding:0 10px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .ctl:hover{background:rgba(255,255,255,.09);color:var(--ink)}
+  .ctl[data-on="1"]{background:rgba(255,122,31,.16);color:#ffdcb9;box-shadow:inset 0 0 0 1px rgba(255,146,72,.45)}
+
+  .sp{flex:1}
+
+  /* Milestone countdown card */
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .mcard{position:relative;overflow:hidden;padding:12px 13px 15px;border-radius:10px;min-width:0;
+    background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);
+    cursor:pointer;transition:background .3s var(--ease)}
+  .mcard:hover{background:rgba(255,255,255,.035)}
+  .mc-tag{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:.05em;
+    color:var(--muted);text-transform:uppercase}
+  .mc-tag .gk{width:7px;height:7px;flex:0 0 auto;border-radius:2px;border:1.5px solid rgba(255,255,255,.42)}
+  .mcard .mc-title{font-size:12px;font-weight:600;line-height:1.3;margin:7px 0 8px;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
+  .mc-cd{display:flex;align-items:baseline;gap:4px}
+  .mc-cd b{font-size:24px;font-weight:300;line-height:1;letter-spacing:-.04em;color:var(--ink);
+    font-variant-numeric:tabular-nums}
+  .mc-cd .u{font-size:10.5px;color:var(--muted)}
+  .mcard .mc-date{font-size:10px;color:var(--faint);margin-top:3px}
+  .mcard.next{background:transparent;box-shadow:inset 0 0 0 1px rgba(255,146,72,.38)}
+  .mcard.next .mc-tag{color:var(--accent-ink)}
+  .mcard.next .mc-tag .gk{border-color:rgba(255,176,104,.7)}
+  .mcard.next .mc-cd b{color:var(--accent)}
+  .mcard.next .mc-date{color:var(--accent-ink)}
+  .mcard.over{box-shadow:inset 0 0 0 1px rgba(255,140,140,.38)}
+  .mcard.over .mc-cd b{color:var(--st-bl)}
+
+  .emptyline{font-size:12px;color:var(--faint);line-height:1.75}
+
+  /* ===== View tabs and control row ===== */
+  .tabs{margin-top:34px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .tab{cursor:pointer;user-select:none;font-size:12.5px;font-weight:600;color:var(--muted);padding:7px 15px;border-radius:12px;
+    background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+  .tab:hover{color:var(--ink2);background:rgba(255,255,255,.04)}
+  .tab[data-on="1"]{color:var(--ink);background:var(--glass);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.12)}
+  .tab .tc{font-size:10px;color:var(--faint);margin-left:6px;font-variant-numeric:tabular-nums}
+  .ctlrow{margin-top:11px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 14px;border-radius:16px;
+    background:rgba(255,255,255,.028);box-shadow:inset 0 0 0 1px rgba(255,255,255,.055)}
+  .ctlrow .glab{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:700;margin-right:2px}
+
+  /* ===== Swimlane view ===== */
+  .boardwrap{position:relative;margin-top:18px}
+  .board{overflow-x:auto;overflow-y:visible;padding:2px 0 6px}
+  .axisbar{position:sticky;top:0;z-index:30;overflow:hidden;margin:0 -40px;padding:6px 40px 0;
+    background:linear-gradient(180deg,rgba(13,15,19,.94) 0%,rgba(13,15,19,.88) 62%,rgba(13,15,19,0) 100%);
+    backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+  .axisinner{position:relative;will-change:transform}
+  .axistoday{position:absolute;top:16px;bottom:2px;width:2px;margin-left:-1px;border-radius:3px;
+    background:linear-gradient(to bottom,rgba(205,222,255,.55),rgba(176,202,255,.12));
+    box-shadow:0 0 12px 1px rgba(160,195,255,.28)}
+  .axistoday span{position:absolute;left:6px;top:-2px;font-size:9px;font-weight:700;letter-spacing:.1em;
+    color:rgba(205,222,255,.8);white-space:nowrap}
+  .board::-webkit-scrollbar{height:8px}
+  .board::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:99px}
+  .inner{position:relative;min-width:100%}
+  svg.edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:6}
+  .axishead{position:relative;height:18px}
+  .axis{position:relative;height:30px;margin-left:var(--labw)}
+  .axis .mo{position:absolute;top:0;font-size:11px;font-weight:600;letter-spacing:.1em;color:var(--ink2)}
+  .axis .tkm{position:absolute;top:15px;width:1px;height:5px;background:rgba(255,255,255,.2)}
+  .axis .tk{position:absolute;top:20px;font-size:10px;color:var(--muted);transform:translateX(-50%)}
+
+  .band{margin-bottom:16px}
+  .band-h{display:flex;align-items:baseline;gap:9px;padding:0 4px 7px}
+  .band-h .bt{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--ink2)}
+  .band-h .bs{font-size:10.5px;color:var(--faint)}
+  .band-body{border-radius:22px;overflow:hidden;background:var(--glass);
+    backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06),0 22px 46px -34px rgba(0,0,0,.7)}
+  .lane{position:relative;display:flex;border-top:1px solid var(--hair)}
+  .lane:first-child{border-top:none}
+  .lane-h{flex:0 0 var(--labw);padding:13px 0 13px 22px}
+  .lane-h .ln{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+  .lane-h .lq{font-size:10px;color:var(--faint);line-height:1.45;margin-top:4px;padding-right:14px}
+  .lane.is-empty .lane-h .ln{color:var(--muted)}
+  .lane-body{position:relative;flex:1 1 auto;min-height:56px;transition:height .3s var(--ease)}
+  .gl{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.04);pointer-events:none}
+  .gl.mo{background:rgba(255,255,255,.08)}
+  .todaybeam{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;z-index:5;pointer-events:none;border-radius:3px;
+    background:linear-gradient(to bottom,rgba(205,222,255,.45),rgba(176,202,255,.12));box-shadow:0 0 14px 1px rgba(160,195,255,.3)}
+  .lane-empty{position:absolute;left:0;top:50%;transform:translateY(-50%);font-size:11px;color:var(--faint);
+    display:flex;align-items:center;gap:9px}
+  .lane-empty .dash{width:70px;height:1px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 5px,transparent 5px 10px)}
+
+  .pbar{position:absolute;height:38px;border-radius:12px;display:flex;align-items:center;z-index:3;
+    background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.06));
+    backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.14),0 10px 22px -16px rgba(0,0,0,.8);
+    cursor:pointer}
+  .pbar .pw{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0;padding:0 13px}
+  .pbar .pl{font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+  .pbar .pmeta{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+  .pbar.narrow .pw{position:absolute;left:100%;margin-left:11px;flex:0 0 auto;padding:5px 11px;border-radius:12px;
+    background:rgba(255,255,255,.08);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 0 0 1px rgba(255,255,255,.08);z-index:5}
+  .pbar.narrow .pl{overflow:visible;text-overflow:clip;flex:0 0 auto}
+  .pbar.clipL{border-top-left-radius:2px;border-bottom-left-radius:2px}
+  .pbar.clipR{border-top-right-radius:2px;border-bottom-right-radius:2px}
+  .chip{font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:99px;
+    background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:var(--muted);white-space:nowrap}
+  .chip.stage{color:var(--accent-ink);background:rgba(255,122,31,.13);box-shadow:inset 0 0 0 1px rgba(255,146,72,.32)}
+  .chip.nodate{color:var(--faint)}
+  .chip.range{text-transform:none;letter-spacing:0;font-weight:600;font-variant-numeric:tabular-nums;
+    color:var(--accent-ink);background:rgba(255,122,31,.10);box-shadow:inset 0 0 0 1px rgba(255,146,72,.28)}
+  .pbar.near{background:linear-gradient(180deg,rgba(255,140,60,.20),rgba(255,122,31,.06));
+    box-shadow:inset 0 1px 0 rgba(255,196,148,.28),inset 0 0 0 1px rgba(255,146,72,.4),0 12px 28px -13px rgba(255,96,12,.5)}
+  .pbar.near .pl{color:#ffdcb9}
+  .pbar.done{opacity:.5}
+  .pbar.done .pl{text-decoration:line-through}
+  .pbar.hidden-proj{outline:1.5px dashed rgba(255,255,255,.28);outline-offset:2px;opacity:.5}
+  /* milestone: due with no start. A point in time, so it gets no runway. */
+  .pbar.mile{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:0}
+  .pbar.mile .mk{position:absolute;left:-9px;top:50%;width:18px;height:18px;border-radius:4px;
+    transform:translateY(-50%) rotate(45deg);background:linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,.13));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.42),0 8px 18px -12px rgba(0,0,0,.9)}
+  .pbar.mile.near .mk{background:linear-gradient(160deg,rgba(255,170,105,.85),rgba(255,122,31,.45));
+    box-shadow:inset 0 0 0 1px rgba(255,196,148,.6),0 10px 22px -11px rgba(255,96,12,.6)}
+  .pbar.mile .pw{margin-left:17px}
+  .pbar.mile.done .mk{opacity:.5}
+  .pbar .cap{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;transform:translateY(-50%);background:rgba(255,255,255,.45)}
+  .pbar .cap.l{left:-3px}.pbar .cap.r{right:-3px}
+  .pbar .dep-o{position:absolute;top:50%;right:-14px;width:9px;height:9px;border-radius:50%;transform:translateY(-50%);
+    background:rgba(127,215,196,.85);box-shadow:0 0 8px 1px rgba(90,200,175,.35)}
+  .pbar .dep-i{position:absolute;top:50%;left:-14px;width:9px;height:9px;border-radius:50%;transform:translateY(-50%);
+    background:rgba(127,215,196,.4);box-shadow:inset 0 0 0 1px rgba(127,215,196,.8)}
+
+  .undated{margin:10px 0 0 var(--labw,176px);font-size:11px;color:var(--faint);line-height:1.6}
+  .conn{position:absolute;width:1px;z-index:2;background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.05));pointer-events:none;transition:opacity .22s var(--ease)}
+  /* Two kinds of line, two different facts: dep = a cross-project dependency, orthogonal track with an arrowhead; stream = ordering within one lane, a direct dashed line with no arrowhead */
+  .edge{fill:none;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+  .edge.dep{stroke:rgba(255,255,255,.3)}
+  .edge.stream{stroke:rgba(255,255,255,.13);stroke-width:1.3;stroke-dasharray:1 6}
+  .vein{fill:none;stroke:rgba(184,208,255,.07);stroke-width:13;stroke-linecap:round;stroke-linejoin:round;opacity:.65}
+  .plug{fill:rgba(255,255,255,.45)}
+  .tcard{position:absolute;z-index:4;width:158px;border-radius:10px;cursor:pointer;padding:8px 11px;
+    background:rgba(20,23,28,.5);backdrop-filter:blur(12px) saturate(1.5);-webkit-backdrop-filter:blur(12px) saturate(1.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.07),0 10px 22px -15px rgba(0,0,0,.85);
+    transition:opacity .24s var(--ease),transform .24s var(--ease)}
+  /* Folded away by a click on the project pill. The card and its connector stay
+     in the DOM at their last position and just fade; reflowLanes stops reserving
+     their height so the lane frame animates shut around them. */
+  .tcard.folded{opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none}
+  .conn.folded{opacity:0}
+  /* Fold caret on the pill: points down when tasks show, right when folded. */
+  .pbar .pcar{flex:0 0 auto;width:0;height:0;margin-left:3px;
+    border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--muted);
+    opacity:.75;transition:transform .22s var(--ease)}
+  .pbar.folded-p .pcar{transform:rotate(-90deg)}
+  /* --- Swimlane interactions: hover-flow, drag-to-reschedule, drag-to-link --- */
+  .pbar{touch-action:none}                     /* pointer drags shouldn't scroll the board */
+  .pbar.dragging{z-index:12;cursor:grabbing;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,146,72,.55),0 16px 34px -14px rgba(0,0,0,.9)}
+  .pbar.link-target{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1.5px rgba(127,215,196,.9),0 0 22px -4px rgba(90,200,175,.6)}
+  /* the green nub on a pill's leading edge: grab it and drag onto another pill to wire a dependency */
+  .pbar .linknub{position:absolute;top:50%;right:-7px;width:11px;height:11px;border-radius:50%;
+    transform:translateY(-50%) scale(.55);opacity:0;cursor:crosshair;z-index:8;
+    background:radial-gradient(circle at 50% 38%,rgba(158,238,214,1),rgba(90,200,175,.92));
+    box-shadow:0 0 0 2px rgba(20,23,28,.7),0 0 10px 1px rgba(90,200,175,.5);
+    transition:opacity .15s var(--ease),transform .15s var(--ease)}
+  .pbar:hover .linknub{opacity:1;transform:translateY(-50%) scale(1)}
+  .pbar.mile .linknub{right:auto;left:8px}
+  /* edge grips: drag the left edge to move only the start, the right edge to move only the due */
+  .pbar .rz{position:absolute;top:0;bottom:0;width:10px;z-index:7;cursor:ew-resize}
+  .pbar .rz-l{left:0}
+  .pbar .rz-r{right:0}
+  .pbar .rz::after{content:"";position:absolute;top:50%;left:50%;width:2px;height:15px;margin-left:-1px;
+    transform:translateY(-50%);border-radius:2px;background:rgba(255,255,255,.6);opacity:0;transition:opacity .15s var(--ease)}
+  .pbar:hover .rz::after{opacity:.6}
+  .pbar.resizing{z-index:12}
+  .edge.linking{stroke:rgba(127,215,196,.95);stroke-width:1.7;stroke-dasharray:4 5;fill:none;pointer-events:none}
+  /* hover a project and the dependency arrows touching it brighten and stream */
+  .edge.dep.flow{stroke:rgba(184,214,255,.98);stroke-width:2;stroke-dasharray:5 7;
+    animation:depflow .9s linear infinite;filter:drop-shadow(0 0 4px rgba(150,190,255,.65))}
+  .vein.flow{stroke:rgba(150,190,255,.22)}
+  @keyframes depflow{to{stroke-dashoffset:-24}}
+  /* live date readout that follows the cursor while rescheduling */
+  .dragtip{position:fixed;z-index:130;pointer-events:none;font-size:11px;font-weight:600;padding:4px 8px;border-radius:8px;
+    background:rgba(20,23,28,.96);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 12px 24px -12px rgba(0,0,0,.9);transform:translate(-50%,-150%)}
+  .tcard:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.13)}
+  .tcard .tcl{font-size:11.5px;font-weight:500;line-height:1.35;color:var(--ink2)}
+  .tcard .tcd{font-size:10px;color:var(--muted);margin-top:4px}
+  .tcard .tcd.over{color:var(--st-bl);font-weight:600}
+  .tdot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  .tcard.fin{opacity:.5}
+  .tcard.fin .tcl{text-decoration:line-through}
+  .tcard .tcx{display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1);font-size:10.5px;color:var(--muted);line-height:1.7}
+  .tcard.open{z-index:20;background:rgba(20,23,28,.85);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 30px 60px -26px rgba(0,0,0,.92)}
+  .tcard.open .tcx{display:block}
+  .tcard .tcx b{color:var(--ink2)}
+  .td-ns{background:var(--st-ns)}.td-ip{background:var(--st-ip)}.td-wf{background:var(--st-wf)}
+  .td-bl{background:var(--st-bl)}.td-dn{background:var(--st-dn)}.td-cx{background:var(--st-cx)}
+
+  /* ===== Kanban ===== */
+  .kb{margin-top:14px;display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;align-items:flex-start}
+  .kb::-webkit-scrollbar{height:8px}
+  .kb::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:99px}
+  .kcol{flex:1 1 0;min-width:210px;border-radius:18px;padding:13px 12px 14px;background:var(--glass);
+    backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06)}
+  .kcol .kh{display:flex;align-items:center;gap:7px;margin-bottom:11px}
+  .kcol .kh .kn{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2)}
+  .kcol .kh .kc{margin-left:auto;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .kcard{border-radius:11px;padding:9px 11px;margin-bottom:8px;background:rgba(20,23,28,.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 0 0 1px rgba(255,255,255,.07);cursor:pointer}
+  .kcard:hover{background:rgba(20,23,28,.62)}
+  .kcard .kt{font-size:12px;font-weight:550;line-height:1.35;color:var(--ink)}
+  .kcard .km{display:flex;align-items:center;gap:7px;margin-top:7px;flex-wrap:wrap}
+  .kcard .kp{font-size:10px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .kcard .kd{font-size:10px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+  .kcard .kd.over{color:var(--st-bl);font-weight:650}
+  .kcard.fin{opacity:.5}.kcard.fin .kt{text-decoration:line-through}
+  .kempty{font-size:11px;color:var(--faint);padding:6px 2px}
+
+  .kcol.ghost{background:rgba(255,255,255,.022);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+  .kcol.over{box-shadow:inset 0 0 0 1.5px rgba(255,146,72,.6),0 0 24px -6px rgba(255,122,31,.5)}
+  .kbody{min-height:52px}
+  .kcard{transition:transform .12s var(--ease),opacity .12s var(--ease)}
+  .kcard:active{cursor:grabbing}
+  .kcard.dragging{opacity:.35;transform:scale(.97)}
+  .kcard.proj .kt{font-weight:650}
+  .kcard.proj{background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.05));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.12)}
+  .draghint{position:absolute;left:26px;top:0;font-size:10.5px;color:var(--faint)}
+  .axishead{position:relative;height:18px}
+  .pendbtn{background:rgba(255,122,31,.16)!important;color:#ffdcb9!important;
+    box-shadow:inset 0 0 0 1px rgba(255,146,72,.5)!important}
+  .pendov{display:none;position:fixed;inset:0;z-index:120;background:rgba(8,10,13,.72);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center}
+  .pendov.on{display:flex}
+  .pendbox{width:min(760px,92vw);max-height:82vh;display:flex;flex-direction:column;gap:11px;padding:22px;border-radius:22px;
+    background:rgba(20,23,28,.96);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 40px 80px -30px rgba(0,0,0,.95)}
+  .pendh{font-size:14px;font-weight:650}
+  .pendb{font-size:12px;color:var(--muted);line-height:1.65}
+  #pendtext{flex:1 1 auto;min-height:220px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:11.5px;line-height:1.75;color:var(--ink2);background:rgba(0,0,0,.32);border:none;border-radius:12px;padding:13px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+  .pendbtns{display:flex;align-items:center;gap:8px}
+
+  /* ===== Table ===== */
+  .grid{margin-top:14px;border-radius:20px;overflow:hidden;background:var(--glass);
+    backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06)}
+  details.grp{border-bottom:1px solid var(--hair)}
+  details.grp:last-child{border-bottom:none}
+  details.grp>summary{list-style:none;cursor:pointer;padding:11px 20px;display:flex;align-items:center;gap:10px}
+  details.grp>summary::-webkit-details-marker{display:none}
+  details.grp>summary:hover{background:rgba(255,255,255,.03)}
+  .grp .gname{font-size:12.5px;font-weight:650;color:var(--ink)}
+  .grp .gpath{font-size:10px;color:var(--faint)}
+  .grp .gcnt{margin-left:auto;font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .grp .car{font-size:9px;color:var(--muted);transition:transform .2s var(--ease)}
+  details.grp[open] .car{transform:rotate(90deg)}
+  table.gt{width:100%;border-collapse:collapse;font-size:12px}
+  table.gt th{text-align:left;font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);
+    font-weight:700;padding:6px 12px;background:rgba(255,255,255,.02)}
+  table.gt td{padding:7px 12px;border-top:1px solid var(--hair);color:var(--ink2);vertical-align:top}
+  table.gt tr.fin td{opacity:.5}
+  table.gt tr.fin td.t{text-decoration:line-through}
+  table.gt td.d{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+  table.gt td.d.over{color:var(--st-bl);font-weight:650}
+  table.gt td.w{color:var(--st-wf)}
+
+  /* ===== Calendar ===== */
+  .calbar{margin-top:14px;display:flex;align-items:center;gap:9px}
+  .calnav{cursor:pointer;user-select:none;font-size:12px;color:var(--ink2);padding:4px 10px;border-radius:9px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  .calnav:hover{background:rgba(255,255,255,.07)}
+  .caltt{font-size:13px;font-weight:650;letter-spacing:.02em;margin-left:4px}
+  .calwrap{margin-top:11px;border-radius:20px;overflow:hidden;background:var(--glass);
+    backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06)}
+  .calhead{display:grid;grid-template-columns:repeat(7,1fr)}
+  .calhead div{padding:9px 0;text-align:center;font-size:9.5px;font-weight:700;letter-spacing:.09em;
+    text-transform:uppercase;color:var(--muted)}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr)}
+  /* min-width:0 is load-bearing: without it a grid item defaults to min-width:auto,
+     so a cell holding a nowrap event grows its 1fr column to the full text width and
+     collapses the others. With it the seven columns stay equal and long titles clip. */
+  .cell{min-height:104px;min-width:0;padding:7px 8px 9px;border-top:1px solid var(--hair);border-left:1px solid var(--hair)}
+  .cell:nth-child(7n+1){border-left:none}
+  .cell.out{opacity:.35}
+  .cell.today{background:rgba(120,150,220,.10);box-shadow:inset 0 0 0 1px rgba(160,190,255,.25)}
+  .cell .dnum{font-size:11px;font-weight:650;color:var(--ink2);font-variant-numeric:tabular-nums;margin-bottom:5px}
+  .cell.today .dnum{color:#d6e4ff}
+  .ev{display:flex;align-items:baseline;gap:5px;font-size:10.5px;line-height:1.35;margin-bottom:4px;color:var(--ink2);
+    cursor:pointer;border-radius:5px;padding:1px 3px;margin-left:-3px;transition:background .12s var(--ease)}
+  .ev:hover{background:rgba(255,255,255,.07)}
+  .ev .en{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .ev.proj{color:var(--accent-ink)}
+  .ev.ren{color:#ffd9a8}
+  .ev .sq{width:6px;height:6px;flex:0 0 auto;transform:translateY(-1px);border-radius:2px}
+  .ev.proj .sq{background:var(--accent)}
+  .ev.ren .sq{background:var(--st-wf);border-radius:50%}
+  /* click any calendar event to pop its full detail */
+  .calpop{position:fixed;z-index:140;width:252px;max-width:calc(100vw - 24px);border-radius:12px;padding:12px 14px;
+    background:rgba(20,23,28,.97);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),0 30px 60px -24px rgba(0,0,0,.92);
+    font-size:11.5px;color:var(--ink2);animation:cpIn .14s var(--ease)}
+  @keyframes cpIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .calpop .cp-h{display:flex;align-items:baseline;gap:7px;font-size:12.5px;font-weight:650;color:var(--ink);line-height:1.35;margin-bottom:9px}
+  .calpop .cp-h .tdot,.calpop .cp-h .sq{flex:0 0 auto;transform:translateY(-1px)}
+  .calpop .cp-h .sq{width:7px;height:7px;border-radius:2px}
+  .calpop .cp-h .sq.proj-sq{background:var(--accent)}
+  .calpop .cp-h .sq.ren-sq{background:var(--st-wf);border-radius:50%}
+  .calpop .cp-row{line-height:1.75;color:var(--muted)}
+  .calpop .cp-row b{color:var(--ink2);font-weight:600}
+  .calpop .cp-path{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1);color:var(--faint);font-size:10.5px;word-break:break-all}
+
+  /* ===== The three cockpit sections ===== */
+
+  .spark{display:flex;align-items:flex-end;gap:3px;height:38px;margin:2px 0 12px}
+  .spark i{flex:1 1 auto;background:rgba(255,255,255,.14);border-radius:2px 2px 0 0;min-height:2px}
+  .more{font-size:11px;color:var(--faint);padding-top:7px}
+
+  /* ===== Menus (Filter / Display / Layers / Lanes) ===== */
+  .menuwrap{position:relative;display:inline-flex}
+  .mbtn .car{font-size:8px;color:var(--muted);margin-left:1px}
+  .mbtn .badge{font-size:10px;font-weight:700;padding:0 5px;border-radius:99px;background:rgba(255,122,31,.22);color:#ffdcb9}
+  .menu{display:none;position:absolute;left:0;top:33px;z-index:60;width:262px;max-height:60vh;overflow:auto;
+    padding:11px;border-radius:16px;background:rgba(20,23,28,.97);
+    backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 30px 60px -26px rgba(0,0,0,.92)}
+  .menu.on{display:block}
+  .mh{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:700;margin:10px 0 5px 6px}
+  .mh:first-child{margin-top:0}
+  .mrow{display:flex;align-items:center;gap:9px;padding:5px 7px;border-radius:8px;cursor:pointer;font-size:12.5px}
+  .mrow:hover{background:rgba(255,255,255,.06)}
+  .mrow.dim .mn{color:var(--muted)}
+  .mbox{width:13px;height:13px;border-radius:4px;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+  .mrow[data-on="1"] .mbox{background:var(--accent);box-shadow:inset 0 0 0 1px rgba(255,176,104,.6)}
+  .mrow[data-on="1"] .mbox.sw-task{background:var(--st-ip);box-shadow:inset 0 0 0 1px rgba(157,192,255,.6)}
+  .mrow[data-on="1"] .mbox.sw-proj{background:var(--accent)}
+  .mrow[data-on="1"] .mbox.sw-ren{background:var(--st-wf);box-shadow:inset 0 0 0 1px rgba(240,180,94,.6)}
+  .mrow .mn{flex:1}
+  .mrow .mc{font-size:10.5px;color:var(--faint)}
+  .mfoot{margin-top:10px;padding-top:9px;border-top:1px solid var(--hair);font-size:10.5px;color:var(--faint);line-height:1.6}
+  .inlinegrp{display:inline-flex;align-items:center;gap:7px}
+  .seg{display:inline-flex;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  .segb{cursor:pointer;font-size:12px;color:var(--ink2);padding:0 11px;height:27px;display:inline-flex;align-items:center}
+  .segb:hover{background:rgba(255,255,255,.06)}
+  .segb[data-on="1"]{background:rgba(255,122,31,.18);color:#ffdcb9}
+  .ctl.reset{color:var(--accent-ink);box-shadow:inset 0 0 0 1px rgba(255,146,72,.4)}
+
+  /* Filter state is always visible: the worst failure of a scan-at-a-glance dashboard is reading a subset as the whole */
+  .statusline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 4px 0;font-size:11.5px}
+  .statusline:empty{display:none}
+  .showing{color:var(--muted)}.showing b{color:var(--ink)}
+  .fchip{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:2px 8px;border-radius:99px;
+    color:var(--ink2);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  .fchip:hover{background:rgba(255,255,255,.11)}
+  .fchip .fx{color:var(--faint);font-size:12px}
+  .freset{cursor:pointer;color:var(--accent-ink);text-decoration:underline dotted;text-underline-offset:3px}
+  .quiet{margin-top:11px;padding-top:10px;border-top:1px solid var(--hair)}
+
+  /* ================= Option A layout primitives (carried over as-is; only two clashing class names were changed) ================= */
+  .kick{display:flex;align-items:baseline;gap:10px;font-size:10px;font-weight:700;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+  .kick .r{margin-left:auto;font-size:10px;font-weight:600;letter-spacing:.05em;
+    text-transform:none;color:var(--faint)}
+  /* Where the panel read it: a panel that names its own source can be checked
+     against the vault. Sits with the title, before .r claims the right edge. */
+  .kick .src{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:none;
+    color:var(--faint);opacity:.8;white-space:nowrap}
+  .kick.acc{color:var(--accent)}
+  .hn{font-weight:300;line-height:.88;letter-spacing:-.045em;color:var(--ink);font-variant-numeric:tabular-nums}
+  .hn.acc{color:var(--accent)}
+  .hn-xl{font-size:52px} .hn-l{font-size:33px} .hn-m{font-size:25px}
+  .hbar{display:block;height:2px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+  .hbar i{display:block;height:100%;background:rgba(255,255,255,.28)}
+  .hbar.acc i{background:var(--accent)}
+  .more{margin-top:9px;font-size:10.5px;letter-spacing:.05em;color:var(--faint);padding-top:0}
+  .schip{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:9.5px;
+    font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--c)}
+  .schip::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--c)}
+
+  /* L1 · health, the standfirst */
+  .ledger{display:flex;align-items:center;gap:30px;padding:34px 0 18px;
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .lg-l{display:flex;align-items:baseline;gap:11px;flex:0 0 auto}
+  .lg-l span{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .lg-bar{flex:1 1 160px;min-width:120px;display:flex;gap:3px;height:5px}
+  .lg-bar i{display:block;border-radius:2px}
+  .lg-key{display:flex;gap:17px;flex:0 0 auto}
+  .lg-key span{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+  .lg-key em{width:6px;height:6px;border-radius:50%;display:block;flex:0 0 auto}
+  .lg-key b{color:var(--ink2);font-weight:600}
+
+  /* L2 · next action, the only surface on the page */
+  .hero{position:relative;display:flex;align-items:flex-start;gap:24px;
+    padding:16px 22px 16px 25px;border-radius:14px;background:rgba(255,255,255,.035);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .hero::before{content:"";position:absolute;left:0;top:15px;bottom:15px;width:2px;
+    border-radius:0 2px 2px 0;background:var(--accent)}
+  .hero .t{flex:1 1 auto;min-width:0}
+  .hero{margin-top:12px}
+  .hero h2{margin:0;font-size:30px;line-height:1.05;font-weight:650;letter-spacing:-.028em}
+  .hero .meta{margin-top:9px;font-size:12.5px;color:var(--muted)}
+  .hero .meta b{color:var(--ink2);font-weight:600}
+  .hero .blk{margin-top:11px;padding-top:10px;border-top:1px solid var(--hair);
+    display:flex;align-items:center;gap:9px;font-size:11.5px;color:var(--muted)}
+  .hero .blk b{color:var(--ink2);font-weight:600}
+  .hero .n{margin-left:auto;text-align:right;flex:0 0 auto;padding-left:8px}
+  .hero .n .lab{margin-top:5px;font-size:9.5px;font-weight:700;letter-spacing:.15em;
+    text-transform:uppercase;color:var(--muted)}
+  .leadwrap{padding:0}
+  .leadrow{display:grid;grid-template-columns:minmax(0,1fr) 396px;gap:38px;align-items:start;padding:26px 0 4px}
+  @media(max-width:1360px){.leadrow{grid-template-columns:minmax(0,1fr)}}
+  .tail{margin-top:16px}
+  .plist{list-style:none;margin:8px 0 0;padding:0}
+  .plist li{display:grid;grid-template-columns:6px minmax(0,1fr) 124px 46px 32px;
+    align-items:center;gap:11px;padding:5px 2px;border-top:1px solid var(--hair)}
+  @media(max-width:1180px){.plist li{grid-template-columns:6px minmax(0,1fr) 46px 32px} .p-p{display:none}}
+  .sdot{width:6px;height:6px;border-radius:50%}
+  .p-t{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .p-p{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .p-d{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .p-n{font-size:11px;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums}
+  .plist li:hover .p-t{color:var(--ink)}
+  .blead{display:flex;align-items:baseline;gap:11px;margin:11px 0}
+  .blead>span{min-width:0}
+  .blead .t{display:block;font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.25}
+  .blead .s{display:block;margin-top:3px;font-size:10.5px;font-weight:400;color:var(--faint)}
+  .sublab{margin:9px 0 4px;font-size:9.5px;font-weight:700;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint)}
+
+  /* L3 · countdown */
+  .legend{margin-top:7px;font-size:10px;color:var(--faint);line-height:1.5}
+
+  /* R1 · expires */
+  .nlist{list-style:none;margin:0;padding:0}
+  .nlist li{display:grid;grid-template-columns:minmax(0,1fr) 46px 32px;gap:8px;
+    align-items:baseline;padding:3.5px 0;border-top:1px solid var(--hair)}
+  .n-t{font-size:12px;color:var(--ink2);display:block;min-width:0}
+  .n-t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .n-t em{display:block;font-style:normal;font-size:9.6px;color:var(--faint);margin-top:1px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .n-d{font-size:10.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .n-n{font-size:10.5px;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums}
+
+  /* R2 · moving */
+  .spark{display:flex;align-items:flex-end;gap:1px;height:28px;margin:1px 0 0}
+  .spark i{flex:1 1 0;min-width:0;background:rgba(255,255,255,.26);border-radius:1px}
+  .spark i.now{background:var(--accent)}
+  .tlist{list-style:none;margin:0;padding:0}
+  .tlist li{display:grid;grid-template-columns:minmax(0,1fr) 58px 22px;gap:9px;
+    align-items:center;padding:2px 0}
+  .t-t{font-size:11.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .t-t em{font-style:normal;color:var(--faint);font-size:10px}
+  .t-n{font-size:10.5px;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums}
+  .quiet{font-size:10.5px;line-height:1.7;color:var(--faint);margin-top:0;padding-top:0;border-top:none}
+  .quiet b{color:var(--muted);font-weight:600}
+  .quiet i{font-style:normal;color:var(--faint);padding:0 3px}
+
+  /* R3 · standing rules */
+  .dlist{list-style:none;margin:0;padding:0}
+  .dlist li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;
+    align-items:baseline;padding:3.5px 0;border-top:1px solid var(--hair)}
+  .d-dt{font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .d-t{display:block;font-size:12px;color:var(--ink2);line-height:1.35}
+  .d-l{font-size:10px;color:var(--faint);letter-spacing:.05em}
+  .d-sup{display:block;margin-top:2px;font-size:10px;color:var(--faint)}
+  .retired{margin-top:9px;font-size:10.5px;line-height:1.6;color:var(--faint)}
+  .retired s{color:var(--faint);text-decoration-color:rgba(255,255,255,.22)}
+  .retired i{font-style:normal;padding:0 2px}
+
+  /* ===== Task detail, meeting chip, reason prompt, overdue chip =====
+     The meeting chip and its popover, the reason prompt a status drag opens,
+     the expandable kanban card and the L1 overdue chip. */
+  .chip.meet{color:var(--meet);background:rgba(201,184,255,.12);box-shadow:inset 0 0 0 1px rgba(201,184,255,.35);
+    text-transform:none;letter-spacing:.02em;font-variant-numeric:tabular-nums;cursor:pointer}
+  .chip.meet:hover{background:rgba(201,184,255,.22)}
+  .chip.meet.n2::after{content:attr(data-n);margin-left:4px;opacity:.7}
+  .kcard .kx{display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1);font-size:10.5px;color:var(--muted);line-height:1.7}
+  .kcard.open{background:rgba(20,23,28,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 24px 50px -26px rgba(0,0,0,.92)}
+  .kcard.open .kx{display:block}
+  .kx b,.tcx b{color:var(--ink2)}
+  .kx .lastq,.tcx .lastq,.calpop .lastq{display:block;margin-top:5px;padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.04);
+    color:var(--ink2);font-size:10.5px;line-height:1.55;border-left:2px solid rgba(201,184,255,.45)}
+  .kx .lastq em,.tcx .lastq em,.calpop .lastq em{font-style:normal;color:var(--faint);margin-right:6px;font-variant-numeric:tabular-nums}
+  .mini{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:7px;font-size:10.5px;cursor:pointer;color:var(--ink2);
+    background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);margin:6px 6px 0 0;white-space:nowrap}
+  .mini:hover{background:rgba(255,255,255,.11);color:var(--ink)}
+  .mini.acc{color:var(--accent-ink);box-shadow:inset 0 0 0 1px rgba(255,146,72,.4)}
+  .ovchip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--st-bl);cursor:pointer;padding:3px 9px;border-radius:99px;
+    background:rgba(255,157,157,.08);box-shadow:inset 0 0 0 1px rgba(255,157,157,.3)}
+  .ovchip:hover{background:rgba(255,157,157,.16)}
+  .ovchip b{color:var(--st-bl);font-weight:650}
+  .ovchip.off{color:var(--faint);background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .ovchip.off b{color:var(--muted)}
+  .rsnbox{width:min(560px,92vw)}
+  .rsnbox .chg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ink2);padding:9px 12px;border-radius:12px;
+    background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);font-variant-numeric:tabular-nums}
+  .rsnbox .chg .arrow{color:var(--faint)}
+  .rsnbox .chg .path{flex-basis:100%;font-size:10px;color:var(--faint);word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .rsnbox label{display:block;font-size:10.5px;color:var(--muted);margin:4px 0 5px;letter-spacing:.04em}
+  .rsnbox input,.rsnbox textarea{width:100%;font-family:var(--font);font-size:12.5px;color:var(--ink);background:rgba(0,0,0,.32);border:none;
+    border-radius:10px;padding:9px 11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);outline:none}
+  .rsnbox input:focus,.rsnbox textarea:focus{box-shadow:inset 0 0 0 1px rgba(255,146,72,.55)}
+  .rsnbox textarea{min-height:64px;resize:vertical;line-height:1.5}
+  .rsnbox .err{font-size:11px;color:var(--st-bl);min-height:14px}
+  .ctl.primary{background:rgba(255,122,31,.22);color:#ffdcb9;box-shadow:inset 0 0 0 1px rgba(255,146,72,.5)}
+  .meetpop{width:300px}
+  .meetpop .cp-row{display:flex;align-items:baseline;gap:8px}
+  .meetpop .cp-row .d{font-variant-numeric:tabular-nums;color:var(--ink2);font-weight:600;flex:0 0 auto}
+  .meetpop .cp-row .s{color:var(--muted);word-break:break-all;flex:1 1 auto;min-width:0}
+  .meetpop a{color:var(--accent-ink);text-decoration:none;font-size:10.5px;white-space:nowrap}
+  .meetpop a:hover{text-decoration:underline}
+  #pendtext{min-height:260px}
+
+  /* ===== Position labels =====
+     ⛔ These SHIP. The JS prints a `span.lbl` in fourteen places: L1 L2 L3 down
+     the left column, R1 R2 R3 down the right, E on the tabs, F on the control
+     row, G H I J on the four views, and a band letter on each swimlane band.
+     `body.nolabel` below hides every one of them, which is the only reason the
+     page looks label-free. `<body class="nolabel">` is the switch: drop that one
+     class and each region names its own position, which is how the regions are
+     referred to throughout this file. */
+  .lbl{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:16px;padding:0 4px;
+    border-radius:5px;font-size:10px;font-weight:800;letter-spacing:.02em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:#ff6161;background:rgba(255,70,70,.14);box-shadow:inset 0 0 0 1px rgba(255,95,95,.5);
+    margin-right:8px;flex:0 0 auto;vertical-align:1px}
+  body.nolabel .lbl{display:none}
+</style>
+</head>
+<body class="nolabel">
+
+<div class="bar">
+  <h1 id="ttl">Command Deck</h1><span class="biz" id="biz"></span>
+  <span class="stamp" id="stamp"></span>
+  <span class="counts" id="counts"></span>
+  <span class="ctl railbtn" id="railbtn"></span>
+</div>
+
+<div class="split">
+  <div class="pane pane-l" id="paneL">
+    <div id="p-health"></div>
+    <div class="leadrow">
+      <div id="p-prio"></div>
+      <div id="p-gates"></div>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+    <div class="ctlrow" id="ctlrow"></div>
+    <div class="statusline" id="statusline"></div>
+    <div id="viewhost"></div>
+  </div>
+
+  <div class="pane pane-r" id="paneR"><div class="railinner">
+    <div id="p-ren"></div>
+    <div id="p-pulse"></div>
+    <div id="p-dec"></div>
+  </div></div>
+</div>
+
+<div class="pendov" id="pendov">
+  <div class="pendbox">
+    <div class="pendh" id="pendh"></div>
+    <div class="pendb" id="pendb"></div>
+    <textarea id="pendtext" readonly spellcheck="false"></textarea>
+    <div class="pendbtns">
+      <span class="ctl" id="pendclear"></span><span class="sp"></span>
+      <span class="ctl" id="pendcopy"></span><span class="ctl" id="pendclose"></span>
+    </div>
+  </div>
+</div>
+
+<!-- The reason prompt a status drag opens. Same overlay family as Pending edits. -->
+<div class="pendov" id="rsnov">
+  <div class="pendbox rsnbox">
+    <div class="pendh" id="rsnh"></div>
+    <div class="pendb" id="rsnb"></div>
+    <div class="chg" id="rsnchg"></div>
+    <div id="rsnwrap"></div>
+    <div class="err" id="rsnerr"></div>
+    <div class="pendbtns">
+      <span class="ctl" id="rsncancel"></span><span class="sp"></span>
+      <span class="ctl" id="rsnskip"></span><span class="ctl primary" id="rsnsave"></span>
+    </div>
+  </div>
+</div>
+
+
+<script>
+/* ============================================================================
+   Command Deck · display layer
+   ⛔ This is the shipped page, not a mockup. SETUP and DECK below are filled in
+   by scripts/deck.py at build time, one key per doctrine section 8 key; opened
+   straight from the repo the two placeholders are still there and nothing draws.
+   ========================================================================== */
+
+const TODAY = "{{TODAY}}";
+
+const SETUP = {{SETUP_JSON}};
+
+const DECK = {{DATA_JSON}};
+
+const DICT = {
+  deck:"Command Deck",
+  sidebar:"Sidebar", openTasks:"open tasks", k_actionable:"actionable", k_waiting:"waiting", k_blocked:"blocked",
+  nextAction:"Next action", thenWord:"Then", byDueDate:"by due date",
+  daysLeft:"days left", daysOver:"days over", dueWord:"due", moreOpen:"more open, priority 1 and 2",
+  deadlinesWord:"deadlines", furtherOut:"further out",
+  mileNote:"Milestones: a due date and no start, or a Brief that declares milestone: true (it counts down to its start day and keeps its start-due span in the pill). A plain start-and-due project is a bar on the swimlane; anything with renew_by lives under What expires, off the timeline.",
+  tracked:"tracked", dleftLong:"days", businessThen:"Business · then", personalWord:"Personal",
+  journalLast:"journal, last", daysShort:"d", projectsTouched:"projects touched",
+  ofWord:"of", activeWord:"active", barsNote:"bars = journal lines per day, ending today",
+  mostMentioned:"Most mentioned", kindBrief:"brief", kindGuide:"guide",
+  logged:"logged", rulingsInForce:"rulings still in force",
+  newestFirst:"newest first", retiredWord:"retired", closedWord:"closed", supersededWord:"superseded",
+  moreActive:"more active rulings", retiredLabel:"Retired:", replaces:"replaces",
+
+  staleNudge:"say \"rebuild my deck\" to refresh",
+  cBriefs:"projects", cTasks:"tasks", cScanned:"notes scanned",
+  cUnreadable:"unreadable, say \"fix my deck\"",
+  cOffList:"left off for their status, say \"fix my deck\"",
+  genat:"generated", gates:"Countdown",
+  tabLane:"Swimlanes", tabKanban:"Kanban", tabGrid:"Grid", tabCal:"Calendar",
+  filter:"Filter", display:"Display", layers:"Layers", lanesBtn:"Lanes", reset:"Reset",
+  groupBy:"Group", byStatus:"Status", byStage:"Stage",
+  mInclude:"Include", mNarrow:"Narrow down", mWings:"Wings", mLines:"Brand lines",
+  mThisView:"This view", mLayers:"Show on the calendar", columns:"Columns",
+  showDone:"Show done", showParked:"Show parked projects", overdueOnly:"Overdue only",
+  showEmptyLanes:"Show empty lanes", showTaskCards:"Show task cards", showDeps:"Show dependencies",
+  colTask:"task", colStatus:"status", colStart:"start", colDue:"due",
+  colWaitingOn:"waiting_on", colPriority:"priority",
+  showEmptyCols:"Show empty columns", weekStartMon:"Week starts Monday", expandGroups:"Expand groups",
+  layTask:"Task due", layProj:"Project due", layRen:"Renewals",
+  filterFoot:"Filter only narrows the view below. The cards above and the sidebar always show everything.",
+  displayFoot:"Display only changes how this one view is drawn. It never changes a number.",
+  layersFoot:"Three kinds of date, three colours, each can be switched off.",
+  renewNote:"projects carry renew_by, which belongs to What expires and to nothing else on this timeline. A Brief should not carry that key at all.",
+  renewNote1:"project carries renew_by, which belongs to What expires and to nothing else on this timeline. A Brief should not carry that key at all.",
+  undatedNote:"projects carry neither a start nor a due date, so this timeline has nowhere to put them. They are still on the kanban and the grid.",
+  undatedNote1:"project carries neither a start nor a due date, so this timeline has nowhere to put it. It is still on the kanban and the grid.",
+  laneEmptyNote:"Every lane ships on day one. Switching one off hides it, it still exists. To park a single project for good, set hide_on_deck in its Brief.",
+  chipOverdue:"Due before today", chipDone:"Done hidden", chipParked:"Parked hidden",
+  chipNoPersonal:"Personal off", chipNoBusiness:"Business off", chipLineOff:"Off:",
+  chipLanesOff:"lanes off", showing:"This view shows", of:"of", projects:"projects", tasksWord:"tasks",
+  personal:"Personal", general:"General", thisMonth:"today",
+  deliver:"Deliver", grow:"Grow", run:"Run", build:"Build", personalProjects:"Personal Projects",
+  q_deliver:"work for a named customer", q_grow:"aimed at people who have not bought",
+  q_run:"would exist even without growth", q_build:"leaves the business different",
+  q_personal:"personal work with an end",
+  empty:"empty", none:"none", dleft:"d", overdue:"overdue", waiting:"waiting on", noTaskDate:"undated",
+  dec:"Standing rules", ren:"What expires", pulse:"What is moving",
+  srcDec:"cb: decision", srcRen:"renew_by", srcPulse:"01_Daily backlinks",
+  todayWord:"TODAY",
+  silent:"Last mentioned",
+  st_ns:"not started", st_ip:"in progress", st_wf:"waiting", st_bl:"blocked", st_dn:"done",
+  sg_pending:"Pending", sg_planning:"Planning", sg_pursuing:"Pursuing",
+  sg_executing:"Executing", sg_closed:"Closed", sg_none:"No stage yet",
+  dragHintTask:"drag a card to change a task's status",
+  dragHintProj:"drag a card to change a project's stage",
+  pend:"Pending edits", pendH:"These edits are not in your vault yet",
+  pendBody:"The deck is generated, it never writes a file itself. Copy the block below and paste it to your assistant: it checks every from-value against the file as it is now, writes the change, then rebuilds the deck. One == block per file, each changed key with its from-value, and + append lines for sentences to add to the note's body.",
+  pendCopy:"Copy", pendClear:"Discard", pendClose:"Close",
+  emptyGates:"No milestone yet.<br>A Brief with a due date and no start date, or one that declares milestone: true, is a point in time and counts down here.",
+  emptyPrio:"Nothing open under priority 1 and 2.",
+  emptyDec:"No decisions yet. The first one you record becomes rule number one.",
+  emptyRen:"Nothing expires yet. Add a renewal date to any document and it lands here.",
+  emptyPulse:"No journal backlinks yet. Link a project from a daily note and it starts moving.",
+
+  st_cx:"cancelled", k_overdue:"overdue", overdueChipTip:"click to show only overdue tasks",
+  colMeeting:"meeting", meetingWord:"meeting", meetingsWord:"meetings", meetChip:"meeting",
+  meetTitle:"Where this task was discussed", meetFoot:"Read from the note's own [[...-meeting-summary]] links, newest first.",
+  openObsidian:"open", lastNote:"latest note", noLastNote:"no dated note yet",
+  snooze1:"+1 day", snooze7:"+1 week", snoozeTip:"stages a new due date, nothing is written",
+  reasonH:"Why this change?", reasonBody:"One sentence. It is appended to the note with today's date when the edit is applied; leave it empty to stage the change alone.",
+  reasonLabel:"reason (one sentence)", reasonWaitingOn:"waiting on (fills waiting_on)",
+  reasonBlockedNeeds:"A blocked task needs its blocker named before it can be staged.",
+  reasonSave:"Stage with note", reasonSkip:"Stage without note", reasonCancel:"Cancel",
+  pendHeader:"# Deck edits", pendAppend:"+ append:", pendNoteFrom:"(Deck)",
+  pendGuide:"# For the assistant: apply each == block to the file it names. Stop and ask instead of writing when (1) a from-value does not match the file as it is now; (2) the file is not at that path; (3) a new value is not one doctrine section 8 allows; (4) an + append line says something different from what the note already says about the same thing. A line the note already carries is not written twice."
+};
+
+
+const DEFAULTS = { showDone:false, showParked:false, overdueOnly:false,
+  showEmptyLanes:true, showTaskCards:true, showDeps:true, showEmptyCols:true,
+  gridCollapsed:false, kbGroup:"status" };
+
+const S = { tab:"lane", showRail:true,
+  showDone:false, showParked:false, overdueOnly:false,
+  wings:{personal:true, business:true},
+  lines:Object.fromEntries([["general",true]].concat(SETUP.brands.map(b => [b,true]))),
+  laneOff:new Set(),
+  showEmptyLanes:true, showTaskCards:true, showDeps:true,
+  showEmptyCols:true, kbGroup:"status",
+  calLayers:{task:true, proj:true, ren:true}, weekStartMon:true, calMonth:"{{THIS_MONTH}}",
+  /* The meeting column starts on only when some task links a meeting, so a vault
+     with none gets the grid it always had. */
+  gridCollapsed:false, gridCols:{start:true, priority:true,
+    meeting:DECK.projects.some(p => p.tasks.some(t => t.meetings && t.meetings.length))},
+  laneFold:new Set(),   // project ids whose task cards are folded away on the swimlane
+  openMenu:null };
+
+const $ = s => document.querySelector(s);
+const D = s => new Date(s + "T00:00:00");
+const ISO = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const dayDiff = (a,b) => Math.round((D(b) - D(a)) / 86400000);
+const fmt = s => s.slice(5).replace("-","/");
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const L = () => DICT;
+const DATA = () => DECK;
+
+const ST = {
+  "not-started":{c:"td-ns", key:"st_ns"}, "in-progress":{c:"td-ip", key:"st_ip"},
+  "waiting":{c:"td-wf", key:"st_wf"}, "blocked":{c:"td-bl", key:"st_bl"}, "done":{c:"td-dn", key:"st_dn"},
+  "cancelled":{c:"td-cx", key:"st_cx"}
+};
+/* The columns a status board offers come from deck.py (SETUP.taskStatuses), which
+   leaves cancelled out wherever this vault's section 8 does not list it, so a drag
+   cannot stage a value the vault refuses. A payload without the key predates it
+   and gets the five original columns. */
+const ST_ORDER = ["not-started","in-progress","waiting","blocked","done","cancelled"]
+  .filter(k => SETUP.taskStatuses ? SETUP.taskStatuses.includes(k) : k !== "cancelled");
+const stName = k => L()[ST[k].key];
+/* One predicate for "this task is finished", so done and cancelled are treated
+   alike everywhere: hidden unless Show done, struck through, not open. */
+const isClosed = s => s === "done" || s === "cancelled";
+const isOpenT = t => !isClosed(t.status);
+/* The task note's real path, shipped by deck.py; the title-derived guess stays
+   only as a fallback for a payload that predates the key. */
+const taskFile = (p, t) => t.file || `${projPath(p)}Tasks/${t.title.replace(/\s+/g,"-").toLowerCase()}.md`;
+/* deck.py ships a task's meetings newest first. */
+const meetLatest = t => (t.meetings && t.meetings.length) ? t.meetings[0] : null;
+/* stage lives on the Brief, not on a task (doctrine §8), so grouping by stage drags the project. */
+const STAGE_ORDER = ["pending","planning","pursuing","executing","closed"];
+const sgName = k => L()["sg_" + (k || "none")];
+/* ⛔ `kind` is not a word anybody typed: deck.py derives it for each mention in a
+   daily note, `brief` when the link names a Brief and `guide` for everything
+   else, so the pair is closed at two. Both halves read through DICT like every
+   other visible string rather than shipping the generator's own token to a page. */
+const kindName = k => k === "guide" ? L().kindGuide : L().kindBrief;
+
+const PENDING = [];
+/* ⛔ Both wings come from SETUP, never spelled out here. The generator renames
+   nothing, so a vault whose personal wing is `01_Personal-Wing` (or any other
+   prefix) would be handed a path that does not exist on disk, and every pending
+   edit copied out of the deck would point a session at the wrong file. */
+/* deck.py ships each project's real folder (dir) and Brief (file); the paths
+   rebuilt from the title below are only the fallback for a payload that predates
+   those keys, because a title is not a folder name. */
+const projPath = p => p.dir ? `${p.dir}/` : (p.wing === "personal"
+  ? `${SETUP.personalWing}/Personal-Projects/${p.name.replace(/\s+/g,"-")}/`
+  : `${SETUP.business.wing}/02_Work/${p.lane}/${p.name.replace(/\s+/g,"-")}/`);
+const briefPath = p => p.file || `${projPath(p)}_${p.name.replace(/\s+/g,"-")}-Brief.md`;
+function addPending(file, key, from, to){
+  const hit = PENDING.find(e => e.file === file && e.key === key);
+  if(hit){ hit.to = to; if(hit.from === hit.to) PENDING.splice(PENDING.indexOf(hit),1); }
+  else PENDING.push({file, key, from, to});
+}
+/* A sentence to append to a note's body, dated today, staged beside the key
+   edits. Never merged: two notes on one file are two lines in the body. */
+const NOTES = [];
+function addNote(file, text){
+  const t = String(text || "").trim();
+  if(!t) return;
+  NOTES.push({file, text:`${TODAY} ${L().pendNoteFrom} ${t}`});
+}
+const pendingCount = () => PENDING.length + NOTES.length;
+/* The paste-back text: a dated header, one line telling the assistant when to
+   stop, then one `==` block per file holding its key lines (`key: from  ->  to`)
+   and its `+ append:` lines. The same block grammar any other paste-back page
+   uses, so the assistant applies all of them under one rule. */
+function pendingText(){
+  const l = L(), files = [];
+  PENDING.forEach(e => { if(!files.includes(e.file)) files.push(e.file); });
+  NOTES.forEach(n => { if(!files.includes(n.file)) files.push(n.file); });
+  const blocks = files.map(f => {
+    const lines = PENDING.filter(e => e.file === f).map(e => `  ${e.key}: ${e.from}  ->  ${e.to}`)
+      .concat(NOTES.filter(n => n.file === f).map(n => `  ${l.pendAppend} ${n.text}`));
+    return `== ${f}\n${lines.join("\n")}`;
+  });
+  return `${l.pendHeader} ${TODAY} · ${SETUP.business.name}\n${l.pendGuide}\n\n${blocks.join("\n\n")}`;
+}
+
+/* ---- Lane matrix: derived from SETUP, never from the data. Empty lanes still appear ---- */
+function buildMatrix(){
+  const l = L(), b = SETUP.business.name;
+  const bands = [];
+  /* ⛔ The empty-string case is a real vault, not a defect: a vault built with
+     no personal wing sends personalWing:"". Drawing the band anyway would put a
+     folder name on screen that nobody could open. */
+  if(S.wings.personal && SETUP.personalWing) bands.push({
+    id:"personal", title:l.personal, sub:SETUP.personalWing,
+    lanes:[{id:"personal", name:l.personalProjects, q:l.q_personal}] });
+  const mk = (prefix, brand) => SETUP.lanes.map(x => ({ id:prefix+"/"+x, name:l[x], q:l["q_"+x], brand }));
+  if(S.wings.business){
+    if(S.lines.general) bands.push({id:"gen", title:b+" · "+l.general, sub:SETUP.business.wing+"/02_Work", lanes:mk("gen", null)});
+    if(SETUP.brands.length > 1) SETUP.brands.forEach(br => { if(S.lines[br])
+      bands.push({id:"br-"+br, title:b+" · "+br, sub:"brand: "+br, lanes:mk("br-"+br, br)}); });
+  }
+  return bands;
+}
+const laneKeyOf = p => p.wing === "personal" ? "personal"
+  : (p.brand ? "br-"+p.brand : "gen") + "/" + p.lane;
+
+/* The swimlane's x-axis window, derived on every rebuild.
+   ⛔ Never a written-down pair of dates. Every bar, every diamond, every month
+   tick and the TODAY line are all positioned as an offset from WIN_A, so a
+   fixed pair is true for the afternoon it was typed and quietly wrong for every
+   vault afterwards: work would sit off the left edge, or the whole board would
+   float months away from today with nothing on it.
+   It covers today plus every span the deck holds, snapped out to whole months
+   so the month ticks have somewhere to land, and widened to at least four
+   months so a vault whose work all falls in one month still reads as a runway. */
+function deckWindow(){
+  const lo = [TODAY], hi = [TODAY];
+  DECK.projects.forEach(p => { const [a, b] = projSpan(p); lo.push(a); hi.push(b); });
+  lo.sort(); hi.sort();
+  const A = D(lo[0]); A.setDate(1);
+  const B = D(hi[hi.length - 1]); B.setMonth(B.getMonth() + 1, 1);
+  while(dayDiff(ISO(A), ISO(B)) < 120) B.setMonth(B.getMonth() + 1, 1);
+  return [ISO(A), ISO(B)];
+}
+const [WIN_A, WIN_B] = deckWindow();
+const SPAN = dayDiff(WIN_A, WIN_B), PXD = 7.6, LABW = 176;
+const x = d => dayDiff(WIN_A, d) * PXD;
+const bodyW = SPAN * PXD;
+
+/* ONE predicate, used by the swimlane and by Countdown, so the two
+   can never disagree about what a milestone is. Two ways to be a milestone:
+   (1) DERIVED: a Brief with a due date and no start date is a point in time, not
+   a runway. (2) DECLARED: `milestone: true` forces the diamond even when the
+   Brief also carries `started` (a genuine runway), so a fixed-date event can
+   count down to its go-live day without being flattened to a point or hiding its
+   span. Countdown holds exactly this set (minus renew_by) and nothing else.
+   ⛔ It reads the Brief's own `started:` key, never the fallback dates derived
+   from its tasks: the key is the owner's declaration, and deriving it would let
+   one dated task silently turn a milestone into a bar. */
+/* SHAPE: declared milestone, or (derived) due with no start. Either draws a diamond. */
+const isMilestone = p => p.milestone === true || (!!p.due && !p.started);
+/* WHERE the diamond sits, and what Countdown counts to: the start day if there is
+   one, else the due date. A derived milestone has no start, so this is its due
+   (unchanged behaviour); a declared milestone with a runway lands on its start. */
+const milestoneDate = p => p.started || p.due;
+/* PANEL: Countdown is the diamonds MINUS anything carrying `renew_by`.
+   A record that carries renew_by belongs to What expires (R1) and
+   nowhere else, or the same date counts down in two panels and the owner has to
+   work out that they are one thing. ⛔ R1 wins because renew_by is the more
+   specific claim: it says this lapses, not that work on it ends.
+   ⭐ Countdown is DERIVED from the diamond set rather than defined beside it, so
+   the two can never drift into disagreeing about what a milestone is. */
+const inCountdown = p => isMilestone(p) && !p.renew_by;
+/* renew_by appears in What expires and NOWHERE
+   else on the timeline. So a Brief carrying it is off the swimlane too, not just
+   out of Countdown. ⛔ A Brief should not carry renew_by at all (section 8
+   declares that key on `entity`, and all six templates that use it are entity
+   notes), so this is the deck refusing to draw a mistake twice rather than a
+   shape the product ever produces. `doctor` names it. */
+const hasNoDates = p => !p.started && !p.due;
+const offTimeline = p => hasNoDates(p) || !!p.renew_by;
+
+function projSpan(p){
+  const ds = p.tasks.flatMap(t => [t.start, t.due]).filter(Boolean).sort();
+  let a = p.started || ds[0] || TODAY;
+  let b = p.due || ds[ds.length-1] || TODAY;
+  if(dayDiff(a,b) < 7) b = ISO(new Date(D(a).getTime() + 7*86400000));
+  return [a,b];
+}
+const isOver = t => t.due && isOpenT(t) && dayDiff(TODAY, t.due) < 0;
+
+/* The canonical set: the whole Deck counts one thing, projects that are still alive.
+   Two exclusions: Briefs that declare hide_on_deck, and projects already closed.
+   The F control row does not touch this; that row only governs the view below. */
+function deckProjects(){
+  return DATA().projects.filter(p => !p.hide_on_deck && p.status !== "done");
+}
+/* The view's denominator: everything this Deck could show, closed ones included, since Show done brings them back */
+const deckScope = () => DATA().projects.filter(p => !p.hide_on_deck);
+/* View only: every button in the F row acts here and nowhere else */
+function visibleProjects(){
+  return DATA().projects.filter(p =>
+    (S.showDone || p.status !== "done") &&
+    (S.showParked || !p.hide_on_deck) &&
+    (p.wing === "personal" ? S.wings.personal : S.wings.business) &&
+    (p.wing === "personal" || S.lines[p.brand || "general"]) &&
+    !S.laneOff.has(laneKeyOf(p)));
+}
+function visibleTasks(){
+  return visibleProjects().flatMap(p => p.tasks
+    .filter(t => (S.showDone || isOpenT(t)) && (!S.overdueOnly || isOver(t)))
+    .map(t => ({...t, proj:p})));
+}
+const allTasks = () => deckScope().flatMap(p => p.tasks);
+
+/* ======================= D1 · D2 · D3 ======================= */
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const md = iso => { const d=D(iso), y=D(TODAY).getFullYear();
+  return d.getDate()+" "+MON[d.getMonth()]+(d.getFullYear()!==y?" "+String(d.getFullYear()).slice(2):""); };
+const dleft = iso => dayDiff(TODAY, iso);
+
+/* Top of the left column: L1 health as the standfirst, L2 next action as the only filled panel */
+function renderTop(){
+  const l = L(), ps = deckProjects();
+  const open = ps.flatMap(p => p.tasks).filter(isOpenT);
+  const cnt = k => open.filter(t => t.status === k).length;
+  const key = [[l.k_actionable, cnt("not-started")+cnt("in-progress"), "var(--st-ip)"],
+               [l.k_waiting,    cnt("waiting"), "var(--st-wf)"],
+               [l.k_blocked,    cnt("blocked"), "var(--st-bl)"]];
+  /* Overdue is not a fourth slice of the bar (it overlaps the three), so it
+     is a chip beside the key; clicking it turns on the Overdue only filter. */
+  const nOver = open.filter(isOver).length;
+
+  $("#p-health").innerHTML = `<div class="ledger">
+      <div class="lg-l"><span class="lbl">L1</span><b class="hn hn-l num">${open.length}</b><span>${l.openTasks}</span></div>
+      <div class="lg-bar">${key.map(k => `<i style="flex:${k[1]};background:${k[2]}"></i>`).join("")}</div>
+      <div class="lg-key">${key.map(k =>
+        `<span><em style="background:${k[2]}"></em><b class="num">${k[1]}</b> ${k[0]}</span>`).join("")}
+        <span class="ovchip${nOver?"":" off"}" id="ovchip" title="${l.overdueChipTip}"><b class="num">${nOver}</b> ${l.k_overdue}</span></div>
+    </div>`;
+  $("#ovchip").onclick = () => { S.overdueOnly = !S.overdueOnly; if(S.overdueOnly && S.tab === "lane") S.tab = "kanban"; renderAll(); };
+
+  const prio = ps.filter(p => (p.priority||9) <= 2)
+    .flatMap(p => p.tasks.filter(isOpenT).map(t => ({...t, proj:p})))
+    .sort((a,b) => {
+      const oa = isOver(a)?0:1, ob = isOver(b)?0:1;
+      if(oa !== ob) return oa - ob;
+      return (a.due||"9999") < (b.due||"9999") ? -1 : 1;
+    });
+
+  if(!prio.length){
+    $("#p-prio").innerHTML = `<div class="leadwrap"><div class="kick"><span class="lbl">L2</span>${l.nextAction}</div>
+      <div class="emptyline" style="margin-top:12px">${l.emptyPrio}</div></div>`;
+    return;
+  }
+  const L0 = prio[0], Ld = L0.due ? dleft(L0.due) : null, SHOW = 5;
+  $("#p-prio").innerHTML = `<div class="leadwrap">
+    <div class="kick acc"><span class="lbl">L2</span>${l.nextAction}</div>
+    <div class="hero">
+      <div class="t">
+        <h2>${esc(L0.title)}</h2>
+        <div class="meta"><b>${esc(L0.proj.name)}</b> &nbsp;·&nbsp; ${l.dueWord} <span class="num">${L0.due?md(L0.due):l.none}</span></div>
+        <div class="blk"><i class="schip" style="--c:${getComputedStyle(document.documentElement).getPropertyValue(
+            {"not-started":"--st-ns","in-progress":"--st-ip","waiting":"--st-wf","blocked":"--st-bl","done":"--st-dn","cancelled":"--st-cx"}[L0.status])}">${stName(L0.status)}</i>
+          ${L0.waiting_on?`<span>${l.waiting} <b>${esc(L0.waiting_on)}</b></span>`:""}</div>
+      </div>
+      <div class="n"><div class="hn hn-xl num ${Ld!==null&&Ld<0?"":"acc"}">${Ld===null?"·":Math.abs(Ld)}</div>
+        <div class="lab">${Ld!==null&&Ld<0?l.daysOver:l.daysLeft}</div></div>
+    </div>
+    <div class="tail">
+      <div class="kick">${l.thenWord}<span class="r">${l.byDueDate}</span></div>
+      <ul class="plist">${prio.slice(1,SHOW).map(t => `<li>
+        <i class="sdot ${ST[t.status].c}"></i>
+        <span class="p-t">${esc(t.title)}</span>
+        <span class="p-p">${esc(t.proj.name)}</span>
+        <span class="p-d num">${t.due?md(t.due):"·"}</span>
+        <span class="p-n num">${t.due?dleft(t.due)+"d":""}</span></li>`).join("")}</ul>
+      ${prio.length>SHOW?`<div class="more">+${prio.length-SHOW} ${l.moreOpen}</div>`:""}
+    </div></div>`;
+}
+
+/* ======================= E · Tabs ======================= */
+function renderTabs(){
+  const l = L();
+  const nProj = visibleProjects().length, nTask = visibleTasks().length;
+  const tabs = [["lane", l.tabLane, nProj], ["kanban", l.tabKanban, S.kbGroup==="stage"?nProj:nTask],
+                ["cal", l.tabCal, ""], ["grid", l.tabGrid, nTask]];
+  $("#tabs").innerHTML = `<span class="lbl">E</span>` + tabs.map(([id,name,c]) =>
+    `<span class="tab" data-t="${id}" data-on="${S.tab===id?1:0}">${name}${c!==""?`<span class="tc num">${c}</span>`:""}</span>`).join("")
+    + `<span class="sp"></span><span id="pendhost"></span>`;
+  $("#tabs").querySelectorAll(".tab").forEach(t => t.onclick = () => { S.tab = t.dataset.t; renderAll(); });
+}
+
+/* ======================= F · Control row =======================
+   Split the way Linear splits it: Filter governs what comes in, Display governs what it looks like.
+   Group and Layers sit outside the menus, because they change what this view is saying rather than filtering it.
+   One polarity throughout, on = show more, and filter state is always surfaced as removable chips plus Reset. */
+function isDirty(){
+  return Object.keys(DEFAULTS).some(k => S[k] !== DEFAULTS[k])
+    || S.laneOff.size > 0
+    || !S.wings.personal || !S.wings.business
+    || Object.values(S.lines).some(v => !v)
+    || Object.values(S.calLayers).some(v => !v);
+}
+function resetAll(){
+  Object.keys(DEFAULTS).forEach(k => S[k] = DEFAULTS[k]);
+  S.laneOff.clear();
+  S.wings = {personal:true, business:true};
+  /* ⛔ Rebuilt from SETUP.brands, exactly the way S.lines was first built.
+     Naming brands here would reset the owner's real lines out of existence: any
+     brand not in the list would arrive as undefined, read as off, and every
+     project on it would leave the board with no chip to bring it back. */
+  S.lines = Object.fromEntries([["general", true]].concat(SETUP.brands.map(b => [b, true])));
+  S.calLayers = {task:true, proj:true, ren:true};
+  renderAll();
+}
+const chk = (on, label, act, swatch) =>
+  `<div class="mrow" data-act="${act}" data-on="${on?1:0}">
+     <span class="mbox${swatch?" sw "+swatch:""}"></span><span class="mn">${label}</span></div>`;
+
+function renderControls(){
+  const l = L();
+  let filterN = 0;
+  if(S.overdueOnly) filterN++;
+  if(!S.showDone) filterN++;
+  if(!S.showParked) filterN++;
+  if(!S.wings.personal || !S.wings.business) filterN++;
+  if(Object.values(S.lines).some(v => !v)) filterN++;
+
+  const menuBtn = (id, label, badge) =>
+    `<span class="menuwrap"><span class="ctl mbtn" data-menu="${id}" data-on="${S.openMenu===id?1:0}">${label}${
+      badge?`<span class="badge num">${badge}</span>`:""}<span class="car">▾</span></span>
+      <div class="menu" id="m-${id}"></div></span>`;
+
+  let h = `<span class="lbl">F</span>`;
+  if(S.tab === "kanban")
+    h += `<span class="inlinegrp"><span class="glab">${l.groupBy}</span>` +
+      `<span class="seg"><span class="segb" data-act="kbStatus" data-on="${S.kbGroup==="status"?1:0}">${l.byStatus}</span>` +
+      `<span class="segb" data-act="kbStage" data-on="${S.kbGroup==="stage"?1:0}">${l.byStage}</span></span></span>`;
+  if(S.tab === "cal") h += menuBtn("layers", l.layers);
+  if(S.tab === "lane") h += menuBtn("lanes", l.lanesBtn, S.laneOff.size ? S.laneOff.size : 0);
+  h += menuBtn("filter", l.filter, filterN);
+  h += menuBtn("display", l.display);
+  if(isDirty()) h += `<span class="ctl reset" data-act="reset">${l.reset}</span>`;
+  $("#ctlrow").innerHTML = h;
+
+  /* Menu contents */
+  const M = {};
+  M.filter = `<div class="mh">${l.mInclude}</div>` +
+    chk(S.showDone, l.showDone, "showDone") +
+    chk(S.showParked, l.showParked, "showParked") +
+    `<div class="mh">${l.mNarrow}</div>` +
+    chk(S.overdueOnly, l.overdueOnly, "overdueOnly") +
+    `<div class="mh">${l.mWings}</div>` +
+    chk(S.wings.personal, l.personal, "wing:personal") +
+    chk(S.wings.business, SETUP.business.name, "wing:business") +
+    (SETUP.brands.length > 1 ? `<div class="mh">${l.mLines}</div>` +
+      chk(S.lines.general, l.general, "line:general") +
+      SETUP.brands.map(b => chk(S.lines[b], b, "line:"+b)).join("") : "") +
+    `<div class="mfoot">${l.filterFoot}</div>`;
+
+  M.display = `<div class="mh">${l.mThisView}</div>` +
+    (S.tab === "lane" ? chk(S.showEmptyLanes, l.showEmptyLanes, "showEmptyLanes") +
+                        chk(S.showTaskCards, l.showTaskCards, "showTaskCards") +
+                        chk(S.showDeps, l.showDeps, "showDeps") : "") +
+    (S.tab === "kanban" ? chk(S.showEmptyCols, l.showEmptyCols, "showEmptyCols") : "") +
+    (S.tab === "cal" ? chk(S.weekStartMon, l.weekStartMon, "weekStartMon") : "") +
+    (S.tab === "grid" ? chk(!S.gridCollapsed, l.expandGroups, "gridCollapsed") +
+                        `<div class="mh">${l.columns}</div>` +
+                        chk(S.gridCols.start, l.colStart, "col:start") +
+                        chk(S.gridCols.priority, l.colPriority, "col:priority") +
+                        chk(S.gridCols.meeting, l.colMeeting, "col:meeting") : "") +
+    `<div class="mfoot">${l.displayFoot}</div>`;
+
+  M.layers = `<div class="mh">${l.mLayers}</div>` +
+    chk(S.calLayers.task, l.layTask, "lay:task", "sw-task") +
+    chk(S.calLayers.proj, l.layProj, "lay:proj", "sw-proj") +
+    chk(S.calLayers.ren, l.layRen, "lay:ren", "sw-ren") +
+    `<div class="mfoot">${l.layersFoot}</div>`;
+
+  if(S.tab === "lane"){
+    const counts = {};
+    DATA().projects.forEach(p => counts[laneKeyOf(p)] = (counts[laneKeyOf(p)]||0)+1);
+    M.lanes = buildMatrix().map(b => `<div class="mh">${esc(b.title)}</div>` + b.lanes.map(ln =>
+      `<div class="mrow${counts[ln.id]?"":" dim"}" data-act="lane:${ln.id}" data-on="${S.laneOff.has(ln.id)?0:1}">
+        <span class="mbox"></span><span class="mn">${esc(ln.name)}</span>
+        <span class="mc">${counts[ln.id] || l.empty}</span></div>`).join("")).join("")
+      + `<div class="mfoot">${l.laneEmptyNote}</div>`;
+  }
+  Object.keys(M).forEach(k => { const el = $("#m-"+k); if(el) el.innerHTML = M[k]; });
+  if(S.openMenu) $("#m-"+S.openMenu)?.classList.add("on");
+
+  $("#ctlrow").querySelectorAll("[data-menu]").forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    S.openMenu = S.openMenu === b.dataset.menu ? null : b.dataset.menu;
+    renderControls();
+  });
+  $("#ctlrow").querySelectorAll("[data-act]").forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    const a = el.dataset.act;
+    if(a === "reset") return resetAll();
+    if(a === "kbStatus"){ S.kbGroup = "status"; }
+    else if(a === "kbStage"){ S.kbGroup = "stage"; }
+    else if(a.startsWith("wing:")) S.wings[a.slice(5)] = !S.wings[a.slice(5)];
+    else if(a.startsWith("line:")) S.lines[a.slice(5)] = !S.lines[a.slice(5)];
+    else if(a.startsWith("lay:")) S.calLayers[a.slice(4)] = !S.calLayers[a.slice(4)];
+    else if(a.startsWith("col:")) S.gridCols[a.slice(4)] = !S.gridCols[a.slice(4)];
+    else if(a.startsWith("lane:")){ const id = a.slice(5);
+      S.laneOff.has(id) ? S.laneOff.delete(id) : S.laneOff.add(id); }
+    else S[a] = !S[a];
+    renderAll();
+  });
+  renderStatusLine();
+}
+
+/* Anything filtered out has to be visible, or a glance reads a subset as the whole */
+function renderStatusLine(){
+  const l = L(), chips = [];
+  if(S.overdueOnly) chips.push([l.chipOverdue, "overdueOnly"]);
+  if(!S.showDone) chips.push([l.chipDone, "showDone"]);
+  if(!S.showParked) chips.push([l.chipParked, "showParked"]);
+  if(!S.wings.personal) chips.push([l.chipNoPersonal, "wing:personal"]);
+  if(!S.wings.business) chips.push([l.chipNoBusiness, "wing:business"]);
+  Object.keys(S.lines).forEach(k => { if(!S.lines[k]) chips.push([l.chipLineOff+" "+(k==="general"?l.general:k), "line:"+k]); });
+  if(S.laneOff.size) chips.push([S.laneOff.size+" "+l.chipLanesOff, "lanesReset"]);
+
+  const unit = S.tab === "lane" || (S.tab === "kanban" && S.kbGroup === "stage");
+  const shown = unit ? visibleProjects().length : visibleTasks().length;
+  const total = unit ? deckScope().length : allTasks().length;
+  const word = unit ? l.projects : l.tasksWord;
+
+  $("#statusline").innerHTML = chips.length
+    ? `<span class="showing">${l.showing} <b class="num">${shown}</b> ${l.of} <b class="num">${total}</b> ${word}</span>`
+      + chips.map(([t,a]) => `<span class="fchip" data-act="${a}">${t}<span class="fx">×</span></span>`).join("")
+      + `<span class="freset" data-act="reset">${l.reset}</span>` : "";
+  $("#statusline").querySelectorAll("[data-act]").forEach(el => el.onclick = () => {
+    const a = el.dataset.act;
+    if(a === "reset") return resetAll();
+    if(a === "lanesReset"){ S.laneOff.clear(); return renderAll(); }
+    if(a.startsWith("wing:")) S.wings[a.slice(5)] = true;
+    else if(a.startsWith("line:")) S.lines[a.slice(5)] = true;
+    else S[a] = !S[a];
+    renderAll();
+  });
+}
+
+/* ======================= G · Swimlanes ======================= */
+function renderLaneView(){
+  const l = L(), bands = buildMatrix(), byLane = {};
+  /* A project with neither started nor due is not on this timeline.
+     ⛔ It used to be drawn as a bar from today to today+7, which is a runway the
+     owner never declared and cannot be told apart from a real one. It is still on
+     the kanban, the grid and the health ring; only a timeline cannot place it. */
+  const dated = visibleProjects().filter(p => !offTimeline(p));
+  const undated = visibleProjects().filter(hasNoDates).length;
+  const renewals = visibleProjects().filter(p => !!p.renew_by).length;
+  dated.forEach(p => (byLane[laneKeyOf(p)] ||= []).push(p));
+  Object.values(byLane).forEach(a => a.sort((m,n) => (m.priority||9)-(n.priority||9)));
+
+  let axis = `<div class="axis" style="width:${bodyW}px">`;
+  let cur = D(WIN_A); cur.setDate(1);
+  while(cur <= D(WIN_B)){
+    const m0 = ISO(cur);
+    axis += `<div class="mo" style="left:${Math.max(2, x(m0)+4)}px">${cur.toLocaleString("en",{month:"short"}).toUpperCase()}</div>`;
+    if(x(m0) > 0) axis += `<div class="tkm" style="left:${x(m0)}px"></div>`;
+    for(let d = 8; d <= 22; d += 7){
+      const day = ISO(new Date(cur.getFullYear(), cur.getMonth(), d));
+      if(dayDiff(WIN_A, day) > 0 && dayDiff(day, WIN_B) > 0) axis += `<div class="tk" style="left:${x(day)}px">${d}</div>`;
+    }
+    cur.setMonth(cur.getMonth()+1);
+  }
+  axis += `</div>`;
+
+  let html = "";
+  bands.forEach((band, bi) => {
+    const BL = "G" + (bi+1);
+    const lanesOn = band.lanes.filter(ln => !S.laneOff.has(ln.id))
+      .filter(ln => S.showEmptyLanes || (byLane[ln.id]||[]).length);
+    if(!lanesOn.length) return;
+    html += `<div class="band"><div class="band-h"><span class="lbl">${BL}</span><span class="bt">${esc(band.title)}</span><span class="bs">${esc(band.sub)}</span></div><div class="band-body">`;
+    lanesOn.forEach(ln => {
+      const ps = byLane[ln.id] || [];
+      let top = 12, body = "";
+      ps.forEach(p => {
+        const mile = isMilestone(p);
+        /* The diamond sits on the milestone date: a declared milestone's start
+           day (its go-live), a derived milestone's due. A bar keeps its span. */
+        const mdate = mile ? milestoneDate(p) : null;
+        const [a,b] = projSpan(p);
+        const rawA = mile ? x(mdate) : x(a), rawB = mile ? rawA : x(b);
+        const clipL = rawA < 0, clipR = rawB > bodyW;
+        const bx = mile ? Math.max(0, Math.min(bodyW, rawA)) : Math.max(0, rawA);
+        const bw = mile ? 0 : Math.max(46, Math.min(bodyW, rawB) - bx);
+        const narrow = mile || bw < 168;
+        /* A declared milestone that also has a runway shows its start-due span in
+           the pill, since the diamond alone cannot carry two dates. */
+        const mrange = (mile && p.started && p.due) ? `${fmt(p.started)} – ${fmt(p.due)}` : "";
+        const soonDate = mile ? mdate : p.due;
+        const soon = soonDate && dayDiff(TODAY, soonDate) >= 0 && dayDiff(TODAY, soonDate) <= 21;
+        const nodate = p.tasks.filter(t => !t.due).length;
+        /* The dated tasks that become cards. Computed before the pill so the pill
+           knows whether it has anything to fold (only then does it get a caret and
+           react to a click), and reused by the layout loop below. */
+        const cardTasks = S.showTaskCards
+          ? p.tasks.filter(t => t.due && (S.showDone || isOpenT(t)) && (!S.overdueOnly || isOver(t)))
+                   .sort((m,n) => m.due < n.due ? -1 : 1)
+          : [];
+        const foldable = cardTasks.length > 0;
+        const folded = foldable && S.laneFold.has(p.id);
+        /* mile keeps the .pbar class on purpose: drawEdges finds dependency
+           anchors by `.pbar[data-p]`, so a diamond stays wired to its arrows
+           without drawEdges needing to know the shape exists. */
+        body += `<div class="pbar${mile?" mile":""}${soon?" near":""}${p.status==="done"?" done":""}${p.hide_on_deck?" hidden-proj":""}${narrow?" narrow":""}${clipL&&!mile?" clipL":""}${clipR&&!mile?" clipR":""}${folded?" folded-p":""}"
+            data-p="${p.id}" style="left:${bx}px;width:${bw}px;top:${top}px">
+            ${mile?`<span class="mk"></span>`
+                 :`${clipL?"":`<span class="cap l"></span>`}${clipR?"":`<span class="cap r"></span>`}`}
+            <span class="pw"><span class="pl">${esc(p.name)}</span><span class="pmeta">
+              ${mrange?`<span class="chip range">${mrange}</span>`:""}
+              ${p.stage?`<span class="chip stage">${sgName(p.stage)}</span>`:""}
+              ${S.showTaskCards&&nodate?`<span class="chip nodate">+${nodate} ${l.noTaskDate}</span>`:""}
+              ${foldable?`<span class="pcar"></span>`:""}
+            </span></span>
+            ${S.showDeps&&p.depends_on.length?`<span class="dep-i"></span>`:""}
+            ${S.showDeps&&DATA().projects.some(q => q.depends_on.includes(p.id))?`<span class="dep-o"></span>`:""}
+            ${(!mile && p.started && p.due)?`<span class="rz rz-l" title="drag to change the start date"></span><span class="rz rz-r" title="drag to change the due date"></span>`:""}
+            <span class="linknub" title="drag onto another project to make that project depend on this one"></span>
+          </div>`;
+        let maxRow = -1;
+        if(foldable){
+          const rows = [];
+          cardTasks.forEach(t => {
+            const cx = x(t.due);
+            let r = 0; while(rows[r] !== undefined && rows[r] > cx - 8) r++;
+            rows[r] = cx + 158; maxRow = Math.max(maxRow, r);
+            const ty = top + 46 + r*54, over = isOver(t);
+            body += `<div class="conn" data-row="${r}" style="left:${cx}px;top:${top+38}px;height:${ty-top-38}px"></div>
+              <div class="tcard${isClosed(t.status)?" fin":""}" data-row="${r}" data-t="${t.id}" style="left:${cx}px;top:${ty}px">
+                <div class="tcl"><span class="tdot ${ST[t.status].c}"></span>${esc(t.title)}</div>
+                <div class="tcd${over?" over":""}">${fmt(t.due)}${over?" · "+l.overdue:""}${meetChipHtml(t, " style='margin-left:6px'")}</div>
+                <div class="tcx">${taskDetailHtml(p, t)}</div></div>`;
+          });
+        }
+        top += 46 + (maxRow+1)*54 + 12;
+      });
+      const isEmpty = !ps.length;
+      html += `<div class="lane${isEmpty?" is-empty":""}">
+        <div class="lane-h"><div class="ln">${esc(ln.name)}</div><div class="lq">${esc(ln.q)}</div></div>
+        <div class="lane-body" style="width:${bodyW}px;height:${isEmpty?56:top}px">
+          ${gridlines()}<div class="todaybeam" style="left:${x(TODAY)}px"></div>
+          ${isEmpty?`<div class="lane-empty" style="left:${x(TODAY)+18}px"><span class="dash"></span><span>${l.empty}</span></div>`:""}
+          ${body}</div></div>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `<svg class="edges" id="edges"></svg>`;
+
+  $("#viewhost").innerHTML = `<div class="boardwrap">
+      <div class="axisbar" id="axisbar" style="--labw:${LABW}px">
+        <div class="axisinner" id="axisinner" style="width:${bodyW + LABW}px">
+          <div class="axishead"><span class="lbl">G</span></div>${axis}
+          <div class="axistoday" style="left:${LABW + x(TODAY)}px"><span>${l.todayWord}</span></div>
+        </div></div>
+      <div class="board" id="board"><div class="inner" id="inner" style="--labw:${LABW}px">${html}</div></div>
+      ${undated||renewals?`<div class="undated">${undated?`${undated} ${undated===1?l.undatedNote1:l.undatedNote}`:""}${undated&&renewals?"<br>":""}${renewals?`${renewals} ${renewals===1?l.renewNote1:l.renewNote}`:""}</div>`:""}
+    </div>`;
+  const _bd = $("#board"), _ai = $("#axisinner");
+  _bd.addEventListener("scroll", () => { _ai.style.transform = `translateX(${-_bd.scrollLeft}px)`; }, {passive:true});
+  $("#inner").style.width = (bodyW + LABW) + "px";
+  wireDetailControls();
+  $("#viewhost").querySelectorAll(".tcard").forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    if(e.target.closest(".mini, .chip.meet")) return;   // buttons inside the card
+    const was = el.classList.contains("open");
+    document.querySelectorAll(".tcard.open").forEach(o => o.classList.remove("open"));
+    if(!was) el.classList.add("open");
+    // Opening a card unfolds its detail block, so it is taller now than when the
+    // rows were first laid out. Restack against the new height, or the expanded
+    // card spills past the lane frame exactly as it did before this whole fix.
+    reflowLanes(); drawEdges();
+  });
+  wireSwimlaneBars();
+  reflowLanes();
+  const paint = () => { reflowLanes(); drawEdges(); };
+  requestAnimationFrame(paint); setTimeout(paint, 60); setTimeout(paint, 320);
+}
+/* The swimlane packs task cards under each project bar, but a card's height is
+   whatever its text wraps to, which the string builder above cannot know: it
+   places every row at a fixed 54px pitch, right for a one-line card and too
+   tight for the three- and four-line ones that are common. So once the view is
+   in the DOM we measure each card for real, restack the rows to its true height,
+   and grow every lane-body to exactly fit its content. Without this the rows
+   overlapped each other and the last card was clipped by the band's rounded
+   overflow:hidden frame. drawEdges reads bar positions live, so moving the bars
+   here needs no change there; it just runs after this. */
+function reflowLanes(){
+  const CARD_TOP_GAP = 8, ROW_GAP = 8, PROJ_GAP = 14, BOTTOM_PAD = 6;
+  document.querySelectorAll("#viewhost .lane-body").forEach(lb => {
+    const groups = [];
+    let cur = null;
+    [...lb.children].forEach(el => {
+      if(el.classList.contains("pbar")){ cur = {bar:el, rows:new Map(), conns:[]}; groups.push(cur); }
+      else if(!cur) return;                 // gridlines / today beam / empty label: leave them
+      else if(el.classList.contains("tcard")){
+        const r = +el.dataset.row || 0;
+        if(!cur.rows.has(r)) cur.rows.set(r, []);
+        cur.rows.get(r).push(el);
+      }
+      else if(el.classList.contains("conn")) cur.conns.push(el);
+    });
+    if(!groups.length) return;              // empty lane keeps its inline 56px
+    let y = 12;
+    groups.forEach(g => {
+      const barTop = y;
+      g.bar.style.top = barTop + "px";
+      const barBottom = barTop + (g.bar.offsetHeight || 38);
+      const cards = [];
+      g.rows.forEach(a => a.forEach(c => cards.push(c)));
+      // Folded: fade the cards and their connectors, reserve none of their height,
+      // so the frame closes down to just the pill. The .folded class carries the
+      // fade; leaving the cards in place lets them fade back in on unfold.
+      if(g.bar.classList.contains("folded-p")){
+        cards.forEach(c => c.classList.add("folded"));
+        g.conns.forEach(cn => cn.classList.add("folded"));
+        y = barBottom + PROJ_GAP;
+        return;
+      }
+      cards.forEach(c => c.classList.remove("folded"));
+      g.conns.forEach(cn => cn.classList.remove("folded"));
+      const rowTop = {};
+      let cy = barBottom + CARD_TOP_GAP;
+      [...g.rows.keys()].sort((a, b) => a - b).forEach(r => {
+        rowTop[r] = cy;
+        let h = 0;
+        g.rows.get(r).forEach(c => { c.style.top = cy + "px"; h = Math.max(h, c.offsetHeight); });
+        cy += h + ROW_GAP;
+      });
+      g.conns.forEach(cn => {
+        const r = +cn.dataset.row || 0;
+        const to = rowTop[r] === undefined ? barBottom : rowTop[r];
+        cn.style.top = barBottom + "px";
+        cn.style.height = Math.max(0, to - barBottom) + "px";
+      });
+      y = (g.rows.size ? cy : barBottom) + PROJ_GAP;
+    });
+    lb.style.height = (y + BOTTOM_PAD) + "px";
+  });
+}
+/* ---- Swimlane pointer interactions --------------------------------------
+   Three behaviours share the project pill, told apart by how the pointer moves:
+     · a plain click              -> fold / unfold the task cards (as before)
+     · a horizontal drag on body  -> reschedule (shift started + due by whole days)
+     · a drag from the green nub   -> wire a new depends_on to the pill dropped on
+   hovering a pill streams the dependency arrows touching it. Every date and
+   dependency edit is staged through addPending, so the existing "N pending"
+   button copies them into the session; nothing here writes to the vault. */
+let LANE_HOVER = null, LANE_DRAG = false, CAL_EV = [];
+const shiftISO = (iso, n) => { const t = D(iso); t.setDate(t.getDate() + n); return ISO(t); };
+const nameOfId = id => { const p = DATA().projects.find(q => q.id === id); return p ? p.name : null; };
+/* the on-screen-px : content-px ratio, 1 in a real browser and <1 only inside a
+   scaled preview; dividing pointer deltas by it keeps day-snapping honest. */
+function contentScale(){ const el = $("#inner"); return el ? (el.getBoundingClientRect().width / el.offsetWidth) || 1 : 1; }
+
+function applyHoverFlow(){
+  const svg = $("#edges"); if(!svg) return;
+  svg.querySelectorAll(".flow").forEach(p => p.classList.remove("flow"));
+  if(!LANE_HOVER) return;
+  svg.querySelectorAll("[data-src]").forEach(p => {
+    if(p.dataset.src === LANE_HOVER || p.dataset.dst === LANE_HOVER) p.classList.add("flow");
+  });
+}
+
+function wireSwimlaneBars(){
+  $("#viewhost").querySelectorAll(".pbar[data-p]").forEach(el => {
+    const id = el.dataset.p;
+    el.addEventListener("mouseenter", () => { if(LANE_DRAG) return; LANE_HOVER = id; applyHoverFlow(); });
+    el.addEventListener("mouseleave", () => { if(LANE_HOVER === id){ LANE_HOVER = null; applyHoverFlow(); } });
+    const nub = el.querySelector(".linknub");
+    if(nub) nub.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); startLink(el, id, e); });
+    el.querySelectorAll(".rz").forEach(h => h.addEventListener("pointerdown", e => {
+      if(e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      startResize(el, id, e, h.classList.contains("rz-l") ? "l" : "r");
+    }));
+    el.addEventListener("pointerdown", e => {
+      if(e.button !== 0 || e.target.closest(".linknub") || e.target.closest(".rz")) return;
+      startBodyDrag(el, id, e);
+    });
+  });
+}
+
+/* Body drag: no movement folds; movement past a few px reschedules by whole days. */
+function startBodyDrag(el, id, e0){
+  const p = DATA().projects.find(q => q.id === id);
+  if(!p) return;
+  e0.preventDefault();
+  const startX = e0.clientX, origLeft = parseFloat(el.style.left) || 0, mile = el.classList.contains("mile");
+  const scale = contentScale();
+  const tip = document.createElement("div"); tip.className = "dragtip";
+  let moved = false, days = 0;
+  const onMove = e => {
+    const dx = (e.clientX - startX) / scale;
+    if(!moved && Math.abs(dx) < 4) return;
+    if(!moved){ moved = true; LANE_DRAG = true; el.classList.add("dragging"); document.body.appendChild(tip); }
+    days = Math.round(dx / PXD);
+    el.style.left = Math.max(0, Math.min(bodyW, origLeft + days * PXD)) + "px";
+    const ns = p.started ? shiftISO(p.started, days) : null, nd = p.due ? shiftISO(p.due, days) : null;
+    tip.textContent = mile ? (nd ? fmt(nd) : "")
+      : [ns && fmt(ns), nd && fmt(nd)].filter(Boolean).join("  →  ") || (days>0?"+":"")+days+"d";
+    tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px";
+  };
+  const onUp = () => {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    tip.remove(); el.classList.remove("dragging"); LANE_DRAG = false;
+    if(!moved){                                   // a click, not a drag: fold toggle
+      if(el.querySelector(".pcar")){
+        if(S.laneFold.has(id)) S.laneFold.delete(id); else S.laneFold.add(id);
+        el.classList.toggle("folded-p");
+        reflowLanes(); drawEdges(); setTimeout(drawEdges, 320);
+      }
+      return;
+    }
+    if(!days){ renderLaneView(); return; }         // dragged but snapped back to origin
+    if(p.started){ const v = shiftISO(p.started, days); addPending(briefPath(p), "started", p.started, v); p.started = v; }
+    if(p.due){ const v = shiftISO(p.due, days); addPending(briefPath(p), "due", p.due, v); p.due = v; }
+    renderAll();
+  };
+  document.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerup", onUp);
+}
+
+/* Edge resize: drag one end of the bar to move only that date, the other end
+   pinned. Geometry is recomputed with the same x()/46px-floor rule the renderer
+   uses, so the live preview lands exactly where renderAll will redraw it, and
+   the moving end is clamped so start can never cross past due. */
+function startResize(el, id, e0, edge){
+  const p = DATA().projects.find(q => q.id === id);
+  if(!p || !p.started || !p.due) return;
+  LANE_DRAG = true;
+  const startX = e0.clientX, scale = contentScale(), span = dayDiff(p.started, p.due);
+  const tip = document.createElement("div"); tip.className = "dragtip"; document.body.appendChild(tip);
+  el.classList.add("resizing");
+  const setGeom = (a, b) => {
+    const rawA = x(a), rawB = x(b), bx = Math.max(0, rawA), bw = Math.max(46, Math.min(bodyW, rawB) - bx);
+    el.style.left = bx + "px"; el.style.width = bw + "px";
+  };
+  let days = 0;
+  const onMove = e => {
+    const raw = Math.round(((e.clientX - startX) / scale) / PXD);
+    if(edge === "l"){                              // start end: may move right up to due, left freely
+      days = Math.min(raw, span);
+      const ns = shiftISO(p.started, days); setGeom(ns, p.due); tip.textContent = fmt(ns);
+    } else {                                        // due end: may move left down to start, right freely
+      days = Math.max(raw, -span);
+      const nd = shiftISO(p.due, days); setGeom(p.started, nd); tip.textContent = fmt(nd);
+    }
+    tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px";
+  };
+  const onUp = () => {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    tip.remove(); el.classList.remove("resizing"); LANE_DRAG = false;
+    if(!days){ renderLaneView(); return; }
+    if(edge === "l"){ const v = shiftISO(p.started, days); addPending(briefPath(p), "started", p.started, v); p.started = v; }
+    else { const v = shiftISO(p.due, days); addPending(briefPath(p), "due", p.due, v); p.due = v; }
+    renderAll();
+  };
+  document.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerup", onUp);
+}
+
+/* Nub drag: rubber-band a ghost arrow to the pill dropped on, then stage that
+   pill's depends_on += this project (arrow points prerequisite -> dependent). */
+function startLink(el, id, e0){
+  const svg = $("#edges"), inner = $("#inner");
+  if(!svg || !inner) return;
+  LANE_DRAG = true; LANE_HOVER = null; applyHoverFlow();
+  const scale = contentScale();
+  const box = () => inner.getBoundingClientRect();
+  const r = el.getBoundingClientRect(), b0 = box(), mile = el.classList.contains("mile");
+  const ax = ((mile ? r.left : r.right) - b0.left) / scale, ay = (r.top + r.height/2 - b0.top) / scale;
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("class", "edge linking"); svg.appendChild(path);
+  let target = null;
+  const onMove = e => {
+    const b = box(), mx = (e.clientX - b.left) / scale, my = (e.clientY - b.top) / scale;
+    path.setAttribute("d", `M${ax},${ay} L${mx},${my}`);
+    const pill = (document.elementFromPoint(e.clientX, e.clientY) || {}).closest?.(".pbar[data-p]");
+    if(target && target !== pill) target.classList.remove("link-target");
+    target = (pill && pill.dataset.p !== id) ? pill : null;
+    if(target) target.classList.add("link-target");
+  };
+  const onUp = () => {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    path.remove(); LANE_DRAG = false;
+    if(target){
+      target.classList.remove("link-target");
+      const tgt = DATA().projects.find(q => q.id === target.dataset.p);
+      const src = DATA().projects.find(q => q.id === id);
+      if(tgt && src && !(tgt.depends_on || []).includes(src.id)){
+        const before = (tgt.depends_on || []).map(nameOfId).filter(Boolean);
+        tgt.depends_on = (tgt.depends_on || []).concat(src.id);
+        addPending(briefPath(tgt), "depends_on",
+          before.length ? before.join(", ") : "(none)",
+          tgt.depends_on.map(nameOfId).filter(Boolean).join(", "));
+        renderAll(); return;
+      }
+    }
+    drawEdges();
+  };
+  document.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerup", onUp);
+}
+
+function gridlines(){
+  let g = "", cur = D(WIN_A); cur.setDate(1);
+  while(cur <= D(WIN_B)){
+    const m0 = ISO(cur);
+    if(dayDiff(WIN_A, m0) > 0) g += `<div class="gl mo" style="left:${x(m0)}px"></div>`;
+    for(let d = 8; d <= 22; d += 7){
+      const day = ISO(new Date(cur.getFullYear(), cur.getMonth(), d));
+      if(dayDiff(WIN_A, day) > 0 && dayDiff(day, WIN_B) > 0) g += `<div class="gl" style="left:${x(day)}px"></div>`;
+    }
+    cur.setMonth(cur.getMonth()+1);
+  }
+  return g;
+}
+/* Dependency tracks:
+   · dep    = a cross-project dependency. It leaves the SOURCE's left edge, runs across to a shared
+              vertical channel on the target's left, drops to the target's row, then turns right into
+              the target's left edge. Solid line plus an open chevron arrowhead (cool white, not orange),
+              a plug dot at the source, and a thick, very faint vein underneath as the glow.
+   · stream = ordering inside one lane by start date: the previous bar's right edge joins the next bar's
+              left edge, 1/6 dotted, and never an arrowhead.
+   The two are not interchangeable: an arrowhead means a real dependency; a dashed line is only sequence within a lane. */
+const CH_MARGIN = 22, CH_TRACK = 5, CH_TARGET_GAP = 16, RAIL_R = 8;
+function orthPath(ax, ay, cx, bx, by, r){
+  if(Math.abs(by-ay) < 1) return `M${ax},${ay} L${bx},${by}`;
+  const dY = by > ay ? 1 : -1;
+  const rr = Math.max(2, Math.min(r, Math.abs(by-ay)/2, Math.abs(ax-cx), Math.abs(bx-cx)));
+  return `M${ax},${ay} L${cx+rr},${ay} Q${cx},${ay} ${cx},${ay+dY*rr}`
+       + ` L${cx},${by-dY*rr} Q${cx},${by} ${cx+rr},${by} L${bx},${by}`;
+}
+function drawEdges(){
+  const svg = $("#edges"), inner = $("#inner");
+  if(!svg || !inner) return;
+  const box = inner.getBoundingClientRect();
+  svg.setAttribute("width", inner.scrollWidth); svg.setAttribute("height", inner.scrollHeight);
+  const defs = `<defs><marker id="arw" markerWidth="8" markerHeight="8" refX="6.4" refY="3" orient="auto">
+      <path d="M0.6,0.6 L6,3 L0.6,5.4" fill="none" stroke="rgba(226,232,246,.9)"
+        stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>`;
+  if(!S.showDeps){ svg.innerHTML = defs; return; }
+
+  /* Each bar's left edge, right edge and midline */
+  const pos = {};
+  inner.querySelectorAll(".pbar[data-p]").forEach(el => {
+    const r = el.getBoundingClientRect();
+    pos[el.dataset.p] = { x0:r.left-box.left, x1:r.right-box.left, y:r.top-box.top+r.height/2,
+                          lane:el.closest(".lane") };
+  });
+
+  let veins = "", rails = "", plugs = "";
+
+  /* stream: ordering within one lane */
+  const byLane = new Map();
+  DATA().projects.forEach(p => { const q = pos[p.id]; if(!q) return;
+    if(!byLane.has(q.lane)) byLane.set(q.lane, []);
+    byLane.get(q.lane).push({id:p.id, start:projSpan(p)[0]}); });
+  byLane.forEach(arr => {
+    arr.sort((a,b) => a.start < b.start ? -1 : 1);
+    for(let i = 0; i < arr.length-1; i++){
+      const A = pos[arr[i].id], B = pos[arr[i+1].id];
+      if(A && B && B.x0 > A.x1 + 4)
+        rails += `<path class="edge stream" d="M${A.x1},${A.y} L${B.x0},${B.y}"/>`;
+    }
+  });
+
+  /* dep: a cross-project dependency, routed through the shared left channel */
+  const de = [];
+  DATA().projects.forEach(p => (p.depends_on||[]).forEach(src => {
+    const A = pos[src], B = pos[p.id];
+    if(A && B) de.push({ax:A.x0, ay:A.y, bx:B.x0, by:B.y, src, dst:p.id});
+  }));
+  const grp = {};
+  de.forEach((e,i) => { const k = e.bx+"_"+e.by; (grp[k] = grp[k] || []).push(e); });
+  const gs = Object.values(grp).map(arr => ({arr, base:Math.min(arr[0].bx, ...arr.map(e => e.ax)) - CH_MARGIN}));
+  gs.sort((a,b) => b.base - a.base);
+  for(let i = 1; i < gs.length; i++)
+    if(gs[i-1].base - gs[i].base < CH_TARGET_GAP) gs[i].base = gs[i-1].base - CH_TARGET_GAP;
+  gs.forEach(g => { const n = g.arr.length;
+    g.arr.forEach((e,i) => { e.cx = Math.max(8, g.base + i*CH_TRACK); e.by += (i-(n-1)/2)*3.4; }); });
+
+  de.forEach(e => {
+    const d = orthPath(e.ax, e.ay, e.cx, e.bx, e.by, RAIL_R);
+    veins += `<path class="vein" data-src="${e.src}" data-dst="${e.dst}" d="${d}"/>`;
+    rails += `<path class="edge dep" data-src="${e.src}" data-dst="${e.dst}" d="${d}" marker-end="url(#arw)"/>`;
+    plugs += `<circle class="plug" cx="${e.ax}" cy="${e.ay}" r="1.7"/>`;
+  });
+  svg.innerHTML = defs + veins + rails + plugs;
+  applyHoverFlow();   // a redraw wipes the SVG, so re-light whatever is hovered
+}
+
+/* ======================= H · Kanban ======================= */
+function renderKanbanView(){
+  const l = L();
+  let cols, unit;
+  if(S.kbGroup === "status"){
+    unit = "task";
+    const ts = visibleTasks();
+    cols = ST_ORDER.filter(k => S.showDone || !isClosed(k)).map(k => ({
+      key:k, name:stName(k), dot:ST[k].c,
+      items:ts.filter(t => t.status === k).sort((a,b) => (a.due||"9999") < (b.due||"9999") ? -1 : 1)
+    }));
+  } else {
+    unit = "project";
+    const ps = visibleProjects();
+    cols = STAGE_ORDER.filter(k => S.showDone || k !== "closed").map(k => ({
+      key:k, name:sgName(k), dot:"",
+      items:ps.filter(p => p.stage === k).sort((a,b) => (a.priority||9) - (b.priority||9))
+    }));
+    cols.push({key:"", name:sgName(null), dot:"", ghost:true, items:ps.filter(p => !p.stage)});
+  }
+  if(!S.showEmptyCols) cols = cols.filter(c => c.items.length);
+
+  const card = it => {
+    if(unit === "task"){
+      const over = isOver(it);
+      /* The meeting chip on the card face; a click on the card opens its detail
+         (latest note, meetings, snooze). */
+      return `<div class="kcard${isClosed(it.status)?" fin":""}${KB_OPEN.has(it.id)?" open":""}" draggable="true" data-id="${it.id}">
+        <div class="kt">${esc(it.title)}</div>
+        <div class="km"><span class="chip">${esc(it.proj.lane ? (l[it.proj.lane] || it.proj.lane) : l.personal)}</span>
+          ${meetChipHtml(it, "")}
+          <span class="kp">${esc(it.proj.name)}</span>
+          <span class="kd${over?" over":""}">${it.due ? (over ? l.overdue : fmt(it.due)) : "·"}</span></div>
+        <div class="kx">${taskDetailHtml(it.proj, it)}</div></div>`;
+    }
+    const left = it.due ? dayDiff(TODAY, it.due) : null;
+    const open = it.tasks.filter(isOpenT).length;
+    return `<div class="kcard proj${it.status==="done"?" fin":""}" draggable="true" data-id="${it.id}">
+      <div class="kt">${esc(it.name)}</div>
+      <div class="km"><span class="chip">${esc(it.lane ? (l[it.lane] || it.lane) : l.personal)}</span>
+        ${it.brand?`<span class="chip">${esc(it.brand)}</span>`:""}
+        <span class="kp">${open} ${l.tasksWord}</span>
+        <span class="kd${left!==null&&left<0?" over":""}">${left===null?"·":(left<0?l.overdue:left+l.dleft)}</span></div></div>`;
+  };
+
+  $("#viewhost").innerHTML = `<div class="axishead"><span class="lbl">H</span>
+      <span class="draghint">${unit==="task"?l.dragHintTask:l.dragHintProj}</span></div>
+    <div class="kb">` + cols.map(c => `<div class="kcol${c.ghost?" ghost":""}" data-col="${c.key}">
+      <div class="kh">${c.dot?`<span class="tdot ${c.dot}"></span>`:""}<span class="kn">${esc(c.name)}</span>
+        <span class="kc num">${c.items.length}</span></div>
+      <div class="kbody">${c.items.length ? c.items.map(card).join("") : `<div class="kempty">${l.empty}</div>`}</div>
+    </div>`).join("") + `</div>`;
+
+  $("#viewhost").querySelectorAll(".kcard").forEach(el => {
+    el.addEventListener("dragstart", e => { el.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", el.dataset.id); });
+    el.addEventListener("dragend", () => { el.classList.remove("dragging");
+      $("#viewhost").querySelectorAll(".kcol").forEach(c => c.classList.remove("over")); });
+    /* A click toggles the card's detail block (task cards only). */
+    if(unit === "task") el.addEventListener("click", e => {
+      if(e.target.closest(".mini, .chip.meet")) return;
+      const id = el.dataset.id;
+      if(KB_OPEN.has(id)) KB_OPEN.delete(id); else KB_OPEN.add(id);
+      el.classList.toggle("open", KB_OPEN.has(id));
+    });
+  });
+  wireDetailControls();
+  $("#viewhost").querySelectorAll(".kcol").forEach(col => {
+    col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("over"); });
+    col.addEventListener("dragleave", () => col.classList.remove("over"));
+    col.addEventListener("drop", e => {
+      e.preventDefault(); col.classList.remove("over");
+      const id = e.dataTransfer.getData("text/plain"), to = col.dataset.col;
+      if(!id) return;
+      if(unit === "task"){
+        for(const p of DATA().projects){
+          const t = p.tasks.find(t => t.id === id);
+          /* The drop does not stage the edit by itself. It opens the
+             reason prompt, which stages status (+ waiting_on, + a note) on Stage
+             and leaves the card where it was on Cancel. */
+          if(t){ if(t.status === to) return; openReason(p, t, to); return; }
+        }
+      } else {
+        const p = DATA().projects.find(p => p.id === id);
+        if(!p || (p.stage||"") === to) return;
+        addPending(briefPath(p), "stage", p.stage || "(none)", to || "(none)");
+        p.stage = to || undefined;
+      }
+      renderAll();
+    });
+  });
+}
+function renderPending(){
+  const l = L(), host = $("#pendhost");
+  if(!host) return;
+  if(!pendingCount()){ host.innerHTML = ""; return; }
+  host.innerHTML = `<span class="ctl pendbtn" id="pendbtn">${l.pend} <span class="num">${pendingCount()}</span></span>`;
+  $("#pendbtn").onclick = () => {
+    $("#pendtext").value = pendingText();   // grouped by file, with + append lines
+    $("#pendov").classList.add("on");
+  };
+}
+
+/* ======================= Shared task detail, meeting chip, reason prompt ======================= */
+const KB_OPEN = new Set();          // kanban cards whose detail block is open
+/* The detail block a task shows when opened, on the swimlane card and the kanban
+   card alike: the keys it already showed, then the meetings it was discussed in,
+   the latest dated line of its body, and two snooze buttons that stage `due`. */
+function taskDetailHtml(p, t){
+  const l = L();
+  const ms = t.meetings || [];
+  return `<b>status</b> ${stName(t.status)}<br>
+    <b>start</b> ${t.start||l.none} &nbsp; <b>due</b> ${t.due||l.none}
+    ${t.waiting_on?`<br><b>waiting_on</b> ${esc(t.waiting_on)}`:""}
+    ${ms.length?`<br><b>${ms.length>1?l.meetingsWord:l.meetingWord}</b>
+      <span class="chip meet" data-meet="${t.id}" title="${esc(l.meetTitle)}">${ms.map(m => `<span class="num">${fmt(m.date)}</span>`).join(", ")} ▸</span>`:""}
+    <span class="lastq">${t.last?`<em class="num">${fmt(t.last.date)}</em>${esc(t.last.text)}`:`<em>${l.noLastNote}</em>`}</span>
+    ${t.due && isOpenT(t)?`<span class="mini acc" data-snooze="1" data-t="${t.id}" title="${l.snoozeTip}">${l.snooze1}</span><span class="mini acc" data-snooze="7" data-t="${t.id}" title="${l.snoozeTip}">${l.snooze7}</span>`:""}
+    <br><span style="color:var(--faint)">${esc(t.file || (p.name + "/Tasks/"))}</span>`;
+}
+function meetChipHtml(t, attrs){
+  const m = meetLatest(t); if(!m) return "";
+  const n = t.meetings.length;
+  return `<span class="chip meet${n>1?" n2":""}" data-meet="${t.id}" data-n="+${n-1}"${attrs||""}>${L().meetChip} <span class="num">${fmt(m.date)}</span></span>`;
+}
+function findTask(id){
+  for(const p of DATA().projects){ const t = p.tasks.find(t => t.id === id); if(t) return {p, t}; }
+  return null;
+}
+/* Wires every meeting chip and snooze button currently on the page. Called after
+   each view render; both live inside cards whose own click must not fire. */
+function wireDetailControls(){
+  $("#viewhost").querySelectorAll(".chip.meet[data-meet]").forEach(el => el.onclick = e => {
+    e.stopPropagation(); const f = findTask(el.dataset.meet); if(f) openMeetPop(f.t, el);
+  });
+  $("#viewhost").querySelectorAll(".mini[data-snooze]").forEach(el => el.onclick = e => {
+    e.stopPropagation(); const f = findTask(el.dataset.t); if(!f || !f.t.due) return;
+    const v = shiftISO(f.t.due, +el.dataset.snooze);
+    addPending(taskFile(f.p, f.t), "due", f.t.due, v); f.t.due = v; renderAll();
+  });
+}
+/* The meeting popover: every meeting the note links, newest first, each with an
+   Obsidian link built from the vault folder's name. Reuses the calendar popover. */
+function openMeetPop(t, anchor){
+  closeCalPop();
+  const l = L(), pop = document.createElement("div");
+  pop.className = "calpop meetpop"; pop.id = "calpop";
+  const rows = (t.meetings || []).map(m =>
+    `<div class="cp-row"><span class="d">${esc(m.date)}</span><span class="s">${esc(m.slug.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-meeting-summary$/, "").replace(/-/g, " "))}</span>
+      ${SETUP.vaultName?`<a href="obsidian://open?vault=${encodeURIComponent(SETUP.vaultName)}&file=${encodeURIComponent(m.slug)}">${l.openObsidian} ↗</a>`:""}</div>`).join("");
+  pop.innerHTML = `<div class="cp-h"><span class="sq" style="background:var(--meet)"></span>${esc(l.meetTitle)}</div>${rows}
+    <div class="cp-path">${esc(l.meetFoot)}</div>`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = Math.min(Math.max(12, r.left), window.innerWidth - 12 - pw);
+  let top = r.bottom + 6;
+  if(top + ph > window.innerHeight - 12) top = Math.max(12, r.top - 6 - ph);
+  pop.style.left = left + "px"; pop.style.top = top + "px";
+  pop.addEventListener("pointerdown", e => e.stopPropagation());
+  pop.addEventListener("click", e => e.stopPropagation());
+  setTimeout(() => {
+    document.addEventListener("pointerdown", closeCalPop, {once:true});
+    document.addEventListener("keydown", e => { if(e.key === "Escape") closeCalPop(); }, {once:true});
+  }, 0);
+}
+/* The reason prompt. A status drag lands here instead of straight in addPending.
+     · blocked  -> the note is required (a blocked task with no blocker named is a
+                   dark cell the owner has to come back for)
+     · waiting  -> an extra field for waiting_on, the section 8 key the status needs
+     · others   -> the note is optional; Stage without note stages the status alone
+   Cancel changes nothing: the card goes back to its column on the re-render. */
+let RSN = null;
+function openReason(p, t, to){
+  const l = L();
+  RSN = {p, t, to};
+  $("#rsnh").textContent = l.reasonH;
+  $("#rsnb").textContent = l.reasonBody;
+  $("#rsnchg").innerHTML = `<span class="tdot ${ST[t.status].c}"></span>${stName(t.status)}<span class="arrow">→</span>
+    <span class="tdot ${ST[to].c}"></span><b>${stName(to)}</b><span style="color:var(--faint)">·</span><span>${esc(t.title)}</span>
+    <span class="path">${esc(taskFile(p, t))}</span>`;
+  $("#rsnwrap").innerHTML =
+    (to === "waiting" ? `<label>${l.reasonWaitingOn}</label><input id="rsnwo" value="${esc(t.waiting_on || "")}" placeholder="[[Name]]">` : "") +
+    `<label>${l.reasonLabel}</label><textarea id="rsntext" placeholder="${to === "blocked" ? esc(l.reasonBlockedNeeds) : ""}"></textarea>`;
+  $("#rsnerr").textContent = "";
+  $("#rsnsave").textContent = l.reasonSave; $("#rsnskip").textContent = l.reasonSkip; $("#rsncancel").textContent = l.reasonCancel;
+  $("#rsnskip").style.display = to === "blocked" ? "none" : "";
+  $("#rsnov").classList.add("on");
+  setTimeout(() => ($("#rsnwo") || $("#rsntext")).focus(), 30);
+}
+function closeReason(){ $("#rsnov").classList.remove("on"); RSN = null; }
+function stageReason(withNote){
+  if(!RSN) return;
+  const {p, t, to} = RSN, l = L();
+  const note = withNote ? ($("#rsntext").value || "").trim() : "";
+  if(to === "blocked" && !note){ $("#rsnerr").textContent = l.reasonBlockedNeeds; return; }
+  const file = taskFile(p, t);
+  addPending(file, "status", t.status, to);
+  if(to === "waiting"){
+    const wo = ($("#rsnwo").value || "").trim();
+    if(wo && wo !== (t.waiting_on || "")){ addPending(file, "waiting_on", t.waiting_on || "(none)", wo); t.waiting_on = wo; }
+  }
+  if(note) addNote(file, note);
+  t.status = to;
+  closeReason(); renderAll();
+}
+$("#rsnsave").onclick = () => stageReason(true);
+$("#rsnskip").onclick = () => stageReason(false);
+$("#rsncancel").onclick = () => { closeReason(); renderAll(); };
+$("#rsnov").onclick = e => { if(e.target.id === "rsnov"){ closeReason(); renderAll(); } };
+document.addEventListener("keydown", e => {
+  if(!RSN) return;
+  if(e.key === "Escape"){ closeReason(); renderAll(); }
+  if(e.key === "Enter" && (e.metaKey || e.ctrlKey)) stageReason(true);
+});
+
+/* ======================= I · Table ======================= */
+function renderGridView(){
+  const l = L(), ps = visibleProjects(), c = S.gridCols;
+  /* ⛔ Through DICT like every other visible string. The values happen to be
+     the doctrine key names, which is the point: the owner reads the column and
+     knows which key to type. That is a wording decision, so it lives with the
+     other wording. */
+  const head = `<tr><th style="width:36%">${l.colTask}</th><th>${l.colStatus}</th>${
+    c.start?`<th>${l.colStart}</th>`:""}<th>${l.colDue}</th><th>${l.colWaitingOn}</th>${
+    c.priority?`<th>${l.colPriority}</th>`:""}${c.meeting?`<th>${l.colMeeting}</th>`:""}</tr>`;
+  const span = 4 + (c.start?1:0) + (c.priority?1:0) + (c.meeting?1:0);
+  $("#viewhost").innerHTML = `<div class="axishead"><span class="lbl">I</span></div><div class="grid">` +
+    ps.map(p => {
+      const ts = p.tasks.filter(t => (S.showDone || isOpenT(t)) && (!S.overdueOnly || isOver(t)))
+        .sort((a,b) => (a.due||"9999") < (b.due||"9999") ? -1 : 1);
+      return `<details class="grp"${S.gridCollapsed?"":" open"}>
+        <summary><span class="car">▶</span><span class="gname">${esc(p.name)}</span>
+          ${p.stage?`<span class="chip stage">${sgName(p.stage)}</span>`:""}
+          ${p.brand?`<span class="chip">${esc(p.brand)}</span>`:""}
+          <span class="gpath">${esc(projPath(p))}</span>
+          <span class="gcnt">${ts.length} ${l.tasksWord} · ${l.colDue} ${p.due||l.none} · ${l.colPriority} ${p.priority||l.none}</span></summary>
+        <table class="gt"><thead>${head}</thead><tbody>` +
+        (ts.length ? ts.map(t => `<tr class="${isClosed(t.status)?"fin":""}">
+          <td class="t">${esc(t.title)}</td>
+          <td><span class="tdot ${ST[t.status].c}"></span>${stName(t.status)}</td>
+          ${c.start?`<td class="d">${t.start||"·"}</td>`:""}
+          <td class="d${isOver(t)?" over":""}">${t.due||"·"}</td>
+          <td class="w">${t.waiting_on?esc(t.waiting_on):""}</td>
+          ${c.priority?`<td class="d">${t.priority||""}</td>`:""}
+          ${c.meeting?`<td class="d">${meetLatest(t)?meetChipHtml(t, ""):"·"}</td>`:""}</tr>`).join("")
+          : `<tr><td colspan="${span}" style="color:var(--faint)">${l.empty}</td></tr>`) +
+        `</tbody></table></details>`;
+    }).join("") + `</div>`;
+  wireDetailControls();
+}
+
+/* ======================= J · Calendar ======================= */
+function renderCalView(){
+  const l = L(), d = DATA();
+  const [Y,M] = S.calMonth.split("-").map(Number);
+  const first = new Date(Y, M-1, 1), start = new Date(first);
+  const off = S.weekStartMon ? ((first.getDay()+6) % 7) : first.getDay();
+  start.setDate(1 - off);
+  closeCalPop();
+  const evByDay = {};
+  CAL_EV = [];                    // rebuilt every render; the click handler reads it by index
+  /* Each event carries a data-ev index into CAL_EV so a click can pop its full
+     detail without re-deriving anything from the compact cell markup. */
+  const push = (day, cls, dot, name, detail) => {
+    const i = CAL_EV.length; CAL_EV.push(detail);
+    (evByDay[day] ||= []).push(`<div class="ev${cls}" data-ev="${i}">${dot}<span class="en">${esc(name)}</span></div>`);
+  };
+  if(S.calLayers.task) visibleTasks().forEach(t => { if(t.due)
+    push(t.due, "", `<span class="tdot ${ST[t.status].c}"></span>`, t.title, {type:"task", t}); });
+  if(S.calLayers.proj) visibleProjects().forEach(p => { if(p.due)
+    push(p.due, " proj", `<span class="sq"></span>`, p.name, {type:"proj", p}); });
+  if(S.calLayers.ren) d.renewals.forEach(r =>
+    push(r.renew_by, " ren", `<span class="sq"></span>`, r.name, {type:"ren", r}));
+
+  let cells = "";
+  for(let i = 0; i < 42; i++){
+    const dt = new Date(start); dt.setDate(start.getDate()+i);
+    const iso = ISO(dt), out = dt.getMonth() !== M-1;
+    cells += `<div class="cell${out?" out":""}${iso===TODAY?" today":""}">
+      <div class="dnum">${dt.getDate()}</div>${(evByDay[iso]||[]).join("")}</div>`;
+  }
+  const label = first.toLocaleString("en",{month:"long"}) + " " + Y;
+  const shift = n => { const t = new Date(Y, M-1+n, 1); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}`; };
+  const days = S.weekStartMon ? ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"] : ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  $("#viewhost").innerHTML = `<div class="axishead"><span class="lbl">J</span></div>
+    <div class="calbar"><span class="calnav" data-m="${shift(-1)}">◀</span>
+      <span class="calnav" data-m="{{THIS_MONTH}}">${l.thisMonth}</span>
+      <span class="calnav" data-m="${shift(1)}">▶</span><span class="caltt">${label}</span></div>
+    <div class="calwrap"><div class="calhead">${days.map(x=>`<div>${x}</div>`).join("")}</div>
+    <div class="calgrid">${cells}</div></div>`;
+  $("#viewhost").querySelectorAll(".calnav").forEach(n => n.onclick = () => { S.calMonth = n.dataset.m; renderCalView(); });
+  $("#viewhost").querySelectorAll(".ev[data-ev]").forEach(el => el.onclick = e => {
+    e.stopPropagation(); openCalPop(CAL_EV[+el.dataset.ev], el);
+  });
+}
+
+function closeCalPop(){ const p = $("#calpop"); if(p) p.remove(); }
+function calPopHtml(d){
+  const l = L();
+  if(d.type === "task"){
+    const t = d.t;
+    return `<div class="cp-h"><span class="tdot ${ST[t.status].c}"></span>${esc(t.title)}</div>
+      <div class="cp-row"><b>${l.colStatus}</b> ${stName(t.status)}</div>
+      <div class="cp-row"><b>${l.colStart}</b> ${t.start||l.none} &nbsp; <b>${l.colDue}</b> ${t.due||l.none}</div>
+      ${t.priority?`<div class="cp-row"><b>${l.colPriority}</b> ${t.priority}</div>`:""}
+      ${t.waiting_on?`<div class="cp-row"><b>${l.colWaitingOn}</b> ${esc(t.waiting_on)}</div>`:""}
+      ${meetLatest(t)?`<div class="cp-row"><b>${l.colMeeting}</b> ${t.meetings.map(m => `<span class="num">${esc(m.date)}</span>`).join(", ")}</div>`:""}
+      ${t.last?`<span class="lastq"><em class="num">${fmt(t.last.date)}</em>${esc(t.last.text)}</span>`:""}
+      <div class="cp-path">${esc(t.file || (t.proj.name + "/Tasks/"))}</div>`;
+  }
+  if(d.type === "proj"){
+    const p = d.p;
+    return `<div class="cp-h"><span class="sq proj-sq"></span>${esc(p.name)}</div>
+      <div class="cp-row"><b>${l.colStatus}</b> ${esc(p.status||"active")}${p.stage?` &nbsp; <b>stage</b> ${sgName(p.stage)}`:""}</div>
+      <div class="cp-row"><b>${l.colStart}</b> ${p.started||l.none} &nbsp; <b>${l.colDue}</b> ${p.due||l.none}</div>
+      ${p.brand?`<div class="cp-row"><b>brand</b> ${esc(p.brand)}</div>`:""}
+      <div class="cp-path">${esc(projPath(p))}</div>`;
+  }
+  const r = d.r;                                  // renewal
+  return `<div class="cp-h"><span class="sq ren-sq"></span>${esc(r.name)}</div>
+    <div class="cp-row"><b>${l.srcRen}</b> ${r.renew_by||l.none}</div>
+    ${r.room||r.wing?`<div class="cp-path">${esc([r.room, r.wing].filter(Boolean).join(" · "))}</div>`:""}`;
+}
+/* A calendar event popover, placed under the event and flipped above / nudged
+   in-bounds when it would leave the viewport. The next pointerdown anywhere else
+   (or Escape) closes it; clicking another event just replaces it. */
+function openCalPop(d, anchor){
+  closeCalPop();
+  const pop = document.createElement("div");
+  pop.className = "calpop"; pop.id = "calpop";
+  pop.innerHTML = calPopHtml(d);
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = Math.min(Math.max(12, r.left), window.innerWidth - 12 - pw);
+  let top = r.bottom + 6;
+  if(top + ph > window.innerHeight - 12) top = Math.max(12, r.top - 6 - ph);
+  pop.style.left = left + "px"; pop.style.top = top + "px";
+  pop.addEventListener("pointerdown", e => e.stopPropagation());
+  const onKey = e => { if(e.key === "Escape") closeCalPop(); };
+  setTimeout(() => {
+    document.addEventListener("pointerdown", closeCalPop, {once:true});
+    document.addEventListener("keydown", onKey, {once:true});
+  }, 0);
+}
+
+function renderView(){
+  if(S.tab === "lane") renderLaneView();
+  else if(S.tab === "kanban") renderKanbanView();
+  else if(S.tab === "cal") renderCalView();
+  else renderGridView();
+}
+
+/* ============ L3 (bottom of the left column) and the right column R1 R2 R3 ===
+   ⛔ ONE numbering scheme: the position labels the panels themselves print.
+   Countdown is L3 because it sits in the left column's lead row; Expires,
+   Moving and Standing rules are R1, R2 and R3 down the right column. There is
+   no R4, and the locals below are named after the panel rather than a number so
+   a second scheme can never grow back.
+   All four share the same headline grammar: a big number in front, one line
+   naming it, one small line trailing. The three right-column panels each add a
+   `.src` naming the vault key they were read from; Countdown does not, because
+   it holds the same milestones the swimlane beside it already draws. */
+function renderCockpit(){
+  const l = L(), d = DATA(), ps = deckProjects();
+
+  /* ---- L3 Countdown: card style, one card per milestone ---- */
+  /* Milestones ONLY, the same set the swimlane draws as diamonds.
+     Each counts to its milestone date: a derived milestone's due, or a declared
+     milestone's start (its go-live). ⛔ A project carrying both a start and a due
+     is a runway by default and stays on the swimlane where its span is visible,
+     NOT here reporting only one day, UNLESS it declares milestone: true, which is
+     the owner saying "count me down to my start day anyway". */
+  const gates = ps.filter(inCountdown).map(p => ({
+    name:p.name, due:milestoneDate(p), left:dleft(milestoneDate(p)),
+    lane:(p.lane ? (l[p.lane] || p.lane) : l.personal).toUpperCase()
+  })).sort((a,b) => a.left - b.left);
+  const GSHOW = 4;
+  let pGates = `<div class="kick"><span class="lbl">L3</span>${l.gates}<span class="r">${gates.length} ${l.deadlinesWord}</span></div>`;
+  if(!gates.length) pGates += `<div class="emptyline" style="margin-top:14px">${l.emptyGates}</div>`;
+  else {
+    pGates += `<div class="mgrid" style="margin-top:12px">` + gates.slice(0,GSHOW).map((g,i) => `
+      <div class="mcard${i===0&&g.left>=0?" next":""}${g.left<0?" over":""}">
+        <span class="mc-tag"><span class="gk"></span>${esc(g.lane)}</span>
+        <div class="mc-title">${esc(g.name)}</div>
+        <div class="mc-cd"><b>${Math.abs(g.left)}</b><span class="u">${g.left<0?l.overdue:l.dleft}</span></div>
+        <div class="mc-date">${md(g.due)}</div>
+      </div>`).join("") + `</div>`;
+    const tail = gates.slice(GSHOW);
+    if(tail.length) pGates += `<div class="more">+${tail.length} ${l.furtherOut} · ${
+      tail.map(g => `<span class="num">${g.left}d</span>`).join(" · ")}</div>`;
+    pGates += `<div class="legend">${l.mileNote}</div>`;
+  }
+  $("#p-gates").innerHTML = pGates;
+
+  /* ---- R1 Expires ---- */
+  const rens = d.renewals.map(r => ({...r, left:dleft(r.renew_by)})).sort((a,b) => a.left-b.left);
+  let pRen = `<div class="kick"><span class="lbl">R1</span>${l.ren}<span class="src">${l.srcRen}</span><span class="r">${rens.length} ${l.tracked}</span></div>`;
+  if(!rens.length) pRen += `<div class="emptyline" style="margin-top:12px">${l.emptyRen}</div>`;
+  else {
+    const r0 = rens[0], tail = rens.slice(1);
+    /* ⛔ room and wing are frontmatter and folder names the owner typed, exactly
+       as untrusted as the name beside them: one `<` in a folder name and the
+       rest of the panel stops rendering. */
+    const row = r => `<li><span class="n-t"><span>${esc(r.name)}</span><em>${esc(r.room)}</em></span>
+      <span class="n-d num">${md(r.renew_by)}</span><span class="n-n num">${r.left}d</span></li>`;
+    const biz = tail.filter(r => r.wing === "business"), per = tail.filter(r => r.wing === "personal");
+    pRen += `<div class="blead"><b class="hn hn-m num acc">${r0.left}</b>
+        <span><span class="t">${l.dleftLong} · ${esc(r0.name)}</span>
+        <span class="s">${esc(r0.room)} · ${esc(r0.wing)} · ${md(r0.renew_by)}</span></span></div>`
+      + (biz.length?`<div class="sublab">${l.businessThen}</div><ul class="nlist">${biz.map(row).join("")}</ul>`:"")
+      + (per.length?`<div class="sublab">${l.personalWord}</div><ul class="nlist">${per.map(row).join("")}</ul>`:"");
+  }
+  $("#p-ren").innerHTML = pRen;
+
+  /* ---- R2 Moving ---- */
+  const pu = d.pulse, mx = Math.max(1, ...pu.days), tmx = Math.max(1, ...pu.top.map(t => t.n));
+  const nActive = d.projects.filter(p => p.status !== "done").length;
+  let pPulse = `<div class="kick"><span class="lbl">R2</span>${l.pulse}<span class="src">${l.srcPulse}</span><span class="r">${l.journalLast} ${pu.days.length}${l.daysShort}</span></div>
+    <div class="blead"><b class="hn hn-m num${pu.touched?"":" dim"}">${pu.touched}</b>
+      <span><span class="t">${l.projectsTouched}</span>
+      <span class="s">${l.ofWord} ${nActive} ${l.activeWord} · ${l.barsNote}</span></span></div>
+    <div class="spark">${pu.days.map((v,i) =>
+      `<i class="${i===pu.days.length-1?"now":""}" style="height:${v?Math.max(v/mx*100,8).toFixed(1)+"%":"2px"}"></i>`).join("")}</div>`;
+  if(pu.top.length){
+    pPulse += `<div class="sublab">${l.mostMentioned}</div><ul class="tlist">${pu.top.map(t =>
+        `<li><span class="t-t">${esc(t.name)} <em>${kindName(t.kind)}</em></span>
+          <span class="hbar"><i style="width:${Math.round(t.n/tmx*100)}%"></i></span>
+          <span class="t-n num">${t.n}</span></li>`).join("")}</ul>`;
+    if(pu.silent.length) pPulse += `<div class="sublab">${l.silent}</div><div class="quiet">${
+      pu.silent.map(sv => `<b>${esc(sv.name)}</b> <span class="num">${sv.days}d</span>`).join("<i>·</i>")}</div>`;
+  } else pPulse += `<div class="emptyline" style="margin-top:11px">${l.emptyPulse}</div>`;
+  $("#p-pulse").innerHTML = pPulse;
+
+  /* ---- R3 Standing rules ---- */
+  const decs = d.decisions.slice().sort((a,b) => a.date < b.date ? -1 : 1);
+  const act = decs.filter(v => v.status === "active").reverse();
+  const ret = decs.filter(v => v.status !== "active");
+  const sup = ret.filter(v => v.status === "superseded").length, clo = ret.length - sup;
+  const DSHOW = 5;
+  let pDec = `<div class="kick"><span class="lbl">R3</span>${l.dec}<span class="src">${l.srcDec}</span><span class="r">${decs.length} ${l.logged}</span></div>`;
+  if(!decs.length) pDec += `<div class="emptyline" style="margin-top:12px">${l.emptyDec}</div>`;
+  else {
+    pDec += `<div class="blead"><b class="hn hn-m num">${act.length}</b>
+        <span><span class="t">${l.rulingsInForce}</span>
+        <span class="s">${l.newestFirst} · ${ret.length} ${l.retiredWord} (${clo} ${l.closedWord}, ${sup} ${l.supersededWord})</span></span></div>
+      <ul class="dlist">${act.slice(0,DSHOW).map(v => `<li>
+        <span class="d-dt num">${md(v.date)}</span>
+        <span><span class="d-t">${esc(v.title)}</span>
+          ${v.supersedes?`<em class="d-sup">${l.replaces} ${esc(v.supersedes)}</em>`:""}</span>
+        <span class="d-l">${(v.lane==="personal"?l.personal:l[v.lane]||v.lane)}</span></li>`).join("")}</ul>
+      ${act.length>DSHOW?`<div class="more">+${act.length-DSHOW} ${l.moreActive}</div>`:""}
+      ${ret.length?`<div class="retired">${l.retiredLabel} ${ret.map(v=>`<s>${esc(v.title)}</s>`).join("<i>·</i>")}</div>`:""}`;
+  }
+  $("#p-dec").innerHTML = pDec;
+}
+
+/* ======================= Assembly ======================= */
+function renderAll(){
+  const l = L();
+  $("#ttl").textContent = l.deck;
+  $("#biz").textContent = SETUP.business.name;
+  /* A deck read from a bookmark, outside any session, must say
+     when it is looking at yesterday's numbers rather than let them read as today's. */
+  const genDay = (DATA().meta.generatedDate || DATA().meta.generated || "").slice(0,10);
+  const nowDay = new Date().toISOString().slice(0,10);
+  const stale = genDay && nowDay > genDay;
+  $("#stamp").innerHTML = esc(l.genat + " " + DATA().meta.generated)
+    + (stale ? `<span class="nudge">${esc(l.staleNudge)}</span>` : "");
+  $("#stamp").classList.toggle("stale", !!stale);
+  /* What the scan actually saw. A project whose Brief will not parse still ships
+     here at every default, and a task note whose frontmatter never closes does
+     not reach the page at all: without this count the second kind of file is
+     invisible from the page itself, which is the one failure an owner could
+     never spot by reading it. A task the scan read fine and left off for a
+     status the vault's section 8 does not allow is counted apart: that file is
+     not broken, its value is. The build prints the same numbers once, into a
+     terminal that scrolls away; the page keeps them. */
+  const m = DATA().meta;
+  $("#counts").innerHTML =
+    `${m.briefs} ${l.cBriefs} · ${m.tasks} ${l.cTasks} · ${m.scanned} ${l.cScanned}`
+    + (m.unreadable ? `<span class="warn">${m.unreadable} ${l.cUnreadable}</span>` : "")
+    + (m.offList ? `<span class="warn">${m.offList} ${l.cOffList}</span>` : "");
+  document.querySelector(".split").classList.toggle("norail", !S.showRail);
+  $("#railbtn").innerHTML = `<span class="gl2"><i></i><i></i></span>${l.sidebar}`;
+  $("#railbtn").dataset.on = S.showRail ? 1 : 0;
+  $("#pendh").textContent = l.pendH; $("#pendb").textContent = l.pendBody;
+  $("#pendcopy").textContent = l.pendCopy; $("#pendclear").textContent = l.pendClear;
+  $("#pendclose").textContent = l.pendClose;
+  renderTop(); renderTabs(); renderControls(); renderView(); renderPending(); renderCockpit();
+}
+
+$("#railbtn").onclick = () => {
+  S.showRail = !S.showRail;
+  document.querySelector(".split").classList.toggle("norail", !S.showRail);
+  $("#railbtn").dataset.on = S.showRail ? 1 : 0;
+  const t0 = performance.now();
+  (function tick(){ drawEdges(); if(performance.now() - t0 < 480) requestAnimationFrame(tick); })();
+};
+$("#pendclose").onclick = () => $("#pendov").classList.remove("on");
+$("#pendcopy").onclick = () => { $("#pendtext").select(); document.execCommand("copy"); };
+$("#pendclear").onclick = () => { PENDING.length = 0; NOTES.length = 0; $("#pendov").classList.remove("on"); renderPending(); };
+$("#pendov").onclick = e => { if(e.target.id === "pendov") $("#pendov").classList.remove("on"); };
+document.addEventListener("click", e => {
+  if(!e.target.closest(".menuwrap") && S.openMenu){ S.openMenu = null; renderControls(); }
+  if(!e.target.closest(".tcard")){
+    const opened = document.querySelectorAll(".tcard.open");
+    opened.forEach(o => o.classList.remove("open"));
+    // Closing from an outside click shrinks the cards back, so the lane frame
+    // that grew to hold them has to settle back down too.
+    if(opened.length && typeof reflowLanes === "function"){ reflowLanes(); drawEdges(); }
+  }
+});
+window.addEventListener("resize", drawEdges);
+window.addEventListener("load", () => setTimeout(drawEdges, 40));
+renderAll();
+</script>
+</body>
+</html>
